@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+
+# Build output
+*.exe
+build/
+dist/
+*.spec
+
+# Secrets / machine-specific state
+certs/
+devices.json
+
+# Local UI state
+imgui.ini
+
+# App state when running from source
+config.json
+error.log
+*.old
+
+# Editors
+.vscode/
+.idea/

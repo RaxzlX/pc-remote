@@ -1,0 +1,5 @@
+# Only needed to build. Running from source needs nothing beyond Python 3.10+.
+pyinstaller>=6.10
+# Optional at runtime, but release builds include it for full-speed JPEG
+# screen mirroring.
+pillow>=10.0

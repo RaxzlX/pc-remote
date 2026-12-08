@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" id="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PC Remote">
+<meta name="theme-color" content="#000000">
+<title>PC Remote</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="locked">
+
+<!-- ── Lock screen ─────────────────────────────────────────────────── -->
+<div id="lock">
+  <div class="lockinner">
+    <img src="icon-180.png" alt="" class="lockicon">
+    <h1>PC Remote</h1>
+    <p class="locksub">Enter the 6-digit code shown<br>on your PC</p>
+
+    <div id="boxes" role="button" tabindex="0" aria-label="Pairing code">
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+    </div>
+    <input id="codeinput" type="tel" inputmode="numeric" maxlength="6"
+           autocomplete="off" autocorrect="off" spellcheck="false"
+           aria-label="Pairing code">
+
+    <label id="remember">
+      <input type="checkbox" id="rememberbox" checked>
+      <span>Remember this iPhone</span>
+    </label>
+
+    <button id="reconnect" class="btn primary block" hidden>Reconnect</button>
+
+    <p id="lockmsg"></p>
+    <p class="lockhint">The code changes each time the PC app starts.
+      A remembered iPhone skips it.</p>
+  </div>
+</div>
+
+<!-- ── App ─────────────────────────────────────────────────────────── -->
+<header id="bar">
+  <span id="dot" class="dot"></span>
+  <span id="title">connecting…</span>
+  <span id="ping"></span>
+  <button id="hangup" title="Disconnect">⏻</button>
+</header>
+
+<main>
+
+  <!-- Trackpad -->
+  <section class="panel active" data-panel="pad">
+    <div id="pad">
+      <div id="padhint">
+        <b>Trackpad</b>
+        <span>drag to move · tap to click</span>
+        <span>two fingers to scroll · pinch to zoom</span>
+        <span>two-finger tap = right-click</span>
+        <span>double-tap &amp; hold to drag</span>
+        <span>3 fingers ↑ task view · ↓ desktop · ←→ switch app</span>
+      </div>
+      <div id="edge" aria-hidden="true"><span>⇕</span></div>
+    </div>
+    <div class="row btns">
+      <button class="btn wide" data-click="left">Left</button>
+      <button class="btn" data-click="middle">Mid</button>
+      <button class="btn wide" data-click="right">Right</button>
+    </div>
+    <div class="grid g4 padkeys">
+      <button class="btn" id="padkb">⌨ Type</button>
+      <button class="btn" id="draglock">✋ Hold</button>
+      <button class="btn" data-key="backspace">⌫</button>
+      <button class="btn" data-key="enter">⏎</button>
+    </div>
+    <details id="padsettings">
+      <summary>Trackpad settings</summary>
+      <label class="slider">
+        <span>Pointer speed</span>
+        <input type="range" id="speed" min="4" max="40" value="16">
+      </label>
+      <label class="slider">
+        <span>Scroll speed</span>
+        <input type="range" id="scrollspeed" min="3" max="30" value="10">
+      </label>
+      <div class="grid g2">
+        <button class="btn" id="smoothbtn">Scroll: Classic</button>
+        <button class="btn" id="edgebtn">Edge strip: on</button>
+      </div>
+      <p class="note"><b>Classic</b> scrolls in whole wheel clicks, which every
+        Windows app understands. <b>Smooth</b> sends fine steps that browsers
+        love but some older apps ignore. The <b>edge strip</b> on the right of
+        the pad scrolls with one finger.</p>
+    </details>
+  </section>
+
+  <!-- Keyboard -->
+  <section class="panel" data-panel="keys">
+    <button id="kbtoggle" class="btn primary block">Open keyboard</button>
+
+    <p class="note modnote">Modifiers stay on until you tap them off. Tap
+      <b>⊞ Start</b> to press the Windows key by itself.</p>
+    <div class="grid g5 mods">
+      <button class="btn mod" data-mod="ctrl">Ctrl</button>
+      <button class="btn mod" data-mod="alt">Alt</button>
+      <button class="btn mod" data-mod="shift">Shift</button>
+      <button class="btn mod" data-mod="win">Win</button>
+      <button class="btn" data-key="win">⊞ Start</button>
+    </div>
+
+    <div class="grid g4">
+      <button class="btn" data-key="esc">Esc</button>
+      <button class="btn" data-key="tab">Tab</button>
+      <button class="btn" data-key="backspace">⌫</button>
+      <button class="btn" data-key="enter">⏎</button>
+      <button class="btn" data-key="delete">Del</button>
+      <button class="btn" data-key="home">Home</button>
+      <button class="btn" data-key="end">End</button>
+      <button class="btn" data-key="insert">Ins</button>
+      <button class="btn" data-key="pageup">PgUp</button>
+      <button class="btn" data-key="pagedown">PgDn</button>
+      <button class="btn" data-key="printscreen">PrtSc</button>
+      <button class="btn" data-key="capslock">Caps</button>
+    </div>
+
+    <div id="dpad">
+      <button class="btn" data-key="up" style="grid-area:u">↑</button>
+      <button class="btn" data-key="left" style="grid-area:l">←</button>
+      <button class="btn" data-key="down" style="grid-area:d">↓</button>
+      <button class="btn" data-key="right" style="grid-area:r">→</button>
+    </div>
+
+    <details>
+      <summary>Function keys</summary>
+      <div class="grid g6" id="fkeys"></div>
+    </details>
+
+    <details>
+      <summary>Number pad</summary>
+      <div class="grid g4" id="numpad">
+        <button class="btn" data-key="num7">7</button>
+        <button class="btn" data-key="num8">8</button>
+        <button class="btn" data-key="num9">9</button>
+        <button class="btn" data-key="num/">÷</button>
+        <button class="btn" data-key="num4">4</button>
+        <button class="btn" data-key="num5">5</button>
+        <button class="btn" data-key="num6">6</button>
+        <button class="btn" data-key="num*">×</button>
+        <button class="btn" data-key="num1">1</button>
+        <button class="btn" data-key="num2">2</button>
+        <button class="btn" data-key="num3">3</button>
+        <button class="btn" data-key="num-">−</button>
+        <button class="btn" data-key="num0">0</button>
+        <button class="btn" data-key="num.">.</button>
+        <button class="btn" data-key="enter">⏎</button>
+        <button class="btn" data-key="num+">+</button>
+      </div>
+    </details>
+
+    <details>
+      <summary>My shortcuts</summary>
+      <div class="grid g2" id="macros"></div>
+      <p class="note" id="macroempty">Save any key combo or block of text as a
+        button. Stored on this phone only.</p>
+      <button class="btn primary block" id="macroadd">Add shortcut</button>
+    </details>
+
+    <details open>
+      <summary>Shortcuts</summary>
+      <div class="grid g3">
+        <button class="btn" data-hk="ctrl,c">Copy</button>
+        <button class="btn" data-hk="ctrl,v">Paste</button>
+        <button class="btn" data-hk="ctrl,x">Cut</button>
+        <button class="btn" data-hk="ctrl,z">Undo</button>
+        <button class="btn" data-hk="ctrl,y">Redo</button>
+        <button class="btn" data-hk="ctrl,a">All</button>
+        <button class="btn" data-hk="ctrl,s">Save</button>
+        <button class="btn" data-hk="ctrl,f">Find</button>
+        <button class="btn" data-hk="ctrl,w">Close tab</button>
+        <button class="btn" data-hk="alt,tab">Alt+Tab</button>
+        <button class="btn" data-hk="win,d">Desktop</button>
+        <button class="btn" data-hk="win,e">Explorer</button>
+        <button class="btn" data-hk="ctrl,shift,esc">Task Mgr</button>
+        <button class="btn" data-hk="win,shift,s">Snip</button>
+        <button class="btn" data-hk="alt,f4">Alt+F4</button>
+      </div>
+    </details>
+
+    <details>
+      <summary>Send text &amp; clipboard</summary>
+      <textarea id="sendbox" placeholder="Type here, then Send…"
+                rows="3"></textarea>
+      <div class="grid g3">
+        <button class="btn primary" id="sendtext">Send</button>
+        <button class="btn" id="clippush">→ PC clip</button>
+        <button class="btn" id="clippull">← PC clip</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- Open windows / desktops -->
+  <section class="panel" data-panel="apps">
+    <div class="applist" id="winlist">
+      <p class="note">Looking for open windows…</p>
+    </div>
+
+    <details open>
+      <summary>Arrange the active window</summary>
+      <div class="grid g4">
+        <button class="btn" data-snap="left">◧ Left</button>
+        <button class="btn" data-snap="right">◨ Right</button>
+        <button class="btn" data-snap="maximize">▣ Max</button>
+        <button class="btn" data-snap="minimize">▁ Min</button>
+      </div>
+      <div class="grid g2">
+        <button class="btn" data-snap="restore">Restore</button>
+        <button class="btn" data-snap="minimize_all">Show desktop</button>
+      </div>
+      <div class="grid g2">
+        <button class="btn" data-snap="topmost">📌 Always on top</button>
+        <button class="btn" data-snap="untopmost">Unpin</button>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Virtual desktops</summary>
+      <p class="note">The closest thing to a second monitor — park windows on
+        another desktop and flick between them.</p>
+      <div class="grid g2">
+        <button class="btn big" data-vd="prev">◀ Previous</button>
+        <button class="btn big" data-vd="next">Next ▶</button>
+      </div>
+      <div class="grid g3">
+        <button class="btn" data-vd="new">+ New</button>
+        <button class="btn" data-vd="taskview">Task view</button>
+        <button class="btn danger" data-vd="close">Close this</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- Media -->
+  <section class="panel" data-panel="media">
+    <div class="vol">
+      <div class="volhead">
+        <span>Volume</span><span id="vollabel">—</span>
+      </div>
+      <input type="range" id="volume" min="0" max="100" value="0">
+    </div>
+
+    <div class="grid g3">
+      <button class="btn" data-key="volumedown">Vol −</button>
+      <button class="btn" id="mutebtn" data-mute>Mute</button>
+      <button class="btn" data-key="volumeup">Vol +</button>
+    </div>
+
+    <div class="grid g3 transport">
+      <button class="btn big" data-key="prevtrack">⏮</button>
+      <button class="btn big primary" data-key="playpause">⏯</button>
+      <button class="btn big" data-key="nexttrack">⏭</button>
+    </div>
+
+    <details open>
+      <summary>Presenter</summary>
+      <div class="grid g2">
+        <button class="btn big" data-key="left">◀ Back</button>
+        <button class="btn big" data-key="right">Next ▶</button>
+      </div>
+      <div class="grid g3">
+        <button class="btn" data-key="f5">Start</button>
+        <button class="btn" data-key="esc">Exit</button>
+        <button class="btn" data-key="b">Black</button>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Launch</summary>
+      <div class="grid g2" id="launchers">
+        <button class="btn" data-run="ms-settings:">Settings</button>
+        <button class="btn" data-run="explorer.exe">File Explorer</button>
+        <button class="btn" data-run="calc.exe">Calculator</button>
+        <button class="btn" data-run="notepad.exe">Notepad</button>
+        <button class="btn" data-run="https://youtube.com">YouTube</button>
+        <button class="btn" data-run="ms-screenclip:">Screen clip</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- Screen -->
+  <section class="panel" data-panel="screen">
+    <div id="screenwrap">
+      <canvas id="screen"></canvas>
+      <canvas id="loupe" width="10" height="10"></canvas>
+      <div id="screenoff">
+        <b>Screen sharing is off</b>
+        <span>Nothing is sent from your PC until you start it.</span>
+        <button class="btn primary" id="svstart">▶ Start screen sharing</button>
+      </div>
+      <div id="svbadge"></div>
+    </div>
+
+    <div id="svbar">
+      <button class="sv" id="svmode" title="Input mode"><i>👆</i><span>Touch</span></button>
+      <button class="sv" id="svright" title="Next tap is a right click"><i>◨</i><span>Right</span></button>
+      <button class="sv" id="svdrag" title="Hold the left button"><i>✋</i><span>Drag</span></button>
+      <button class="sv" id="svkb" title="Keyboard"><i>⌨</i><span>Type</span></button>
+      <button class="sv" id="svout" title="Zoom out"><i>−</i><span>Out</span></button>
+      <button class="sv" id="svin" title="Zoom in"><i>+</i><span>In</span></button>
+      <button class="sv" id="svfull" title="Full screen"><i>⛶</i><span>Full</span></button>
+      <button class="sv" id="svtoggle" title="Pause"><i>⏸</i><span>Pause</span></button>
+      <button class="sv" id="svmin" title="Tuck the toolbar away"><i>⌄</i><span>Hide</span></button>
+    </div>
+
+    <p class="note" id="svhelp"></p>
+
+    <details>
+      <summary>Stream settings</summary>
+      <label class="slider">
+        <span>Quality</span>
+        <input type="range" id="svq" min="20" max="85" value="55">
+      </label>
+      <label class="slider">
+        <span>Frame rate</span>
+        <input type="range" id="svf" min="2" max="24" value="15">
+      </label>
+      <p class="note" id="svstats"></p>
+      <p class="note" id="svnote"></p>
+    </details>
+  </section>
+
+  <!-- Power -->
+  <section class="panel" data-panel="power">
+    <div class="stats" id="stats">
+      <div><span>CPU</span><b id="stcpu">—</b></div>
+      <div><span>Memory</span><b id="stram">—</b></div>
+      <div><span>Uptime</span><b id="stup">—</b></div>
+      <div id="stbatwrap" hidden><span>Battery</span><b id="stbat">—</b></div>
+    </div>
+
+    <button class="btn block" id="awake">☕ Keep PC awake: off</button>
+    <p class="note">Stops the screen and disks sleeping — handy for long
+      downloads, renders, or a presentation.</p>
+
+    <button class="btn block" id="phoneawake">📱 Keep this phone awake: off</button>
+    <p class="note">Stops your iPhone's screen dimming while the remote is open.</p>
+
+    <button class="btn block" id="hapticbtn">📳 Vibration feedback: on</button>
+    <p class="note">A light tap you can feel on every click and button. Needs
+      iOS 18 or newer.</p>
+
+    <div class="grid g2">
+      <button class="btn big" data-sys="lock">🔒 Lock</button>
+      <button class="btn big" data-sys="monitor_off">🌙 Screen off</button>
+      <button class="btn big" data-sys="monitor_on">☀️ Screen on</button>
+      <button class="btn big" data-sys="sleep" data-confirm="Sleep this PC?">💤 Sleep</button>
+    </div>
+
+    <details open>
+      <summary>This connection</summary>
+      <button class="btn danger block" id="disconnect">Disconnect from PC</button>
+      <p class="note">Ends this session and returns to the code screen. You
+        can also hang up from the PC app at any time.</p>
+    </details>
+
+    <details open>
+      <summary>Danger zone</summary>
+      <div class="grid g2">
+        <button class="btn danger" data-sys="signout"
+                data-confirm="Sign out of Windows? Unsaved work will be lost.">Sign out</button>
+        <button class="btn danger" data-sys="restart"
+                data-confirm="Restart in 10 seconds?">Restart</button>
+        <button class="btn danger" data-sys="shutdown"
+                data-confirm="Shut down in 10 seconds?">Shut down</button>
+        <button class="btn" data-sys="cancel">Cancel timer</button>
+      </div>
+      <p class="note">Restart and shutdown wait 10 seconds — hit
+        <b>Cancel timer</b> to call it off.</p>
+    </details>
+  </section>
+
+</main>
+
+<nav id="tabs">
+  <button class="tab active" data-tab="pad"><i>⊹</i>Pad</button>
+  <button class="tab" data-tab="keys"><i>⌨</i>Keys</button>
+  <button class="tab" data-tab="apps"><i>▤</i>Apps</button>
+  <button class="tab" data-tab="media"><i>♪</i>Media</button>
+  <button class="tab" data-tab="screen"><i>▣</i>Screen</button>
+  <button class="tab" data-tab="power"><i>⏻</i>Power</button>
+</nav>
+
+<div id="toast"></div>
+
+<!-- Lives outside the panels so the keyboard can be opened from any tab. -->
+<textarea id="capture" autocapitalize="off" autocorrect="off"
+          autocomplete="off" spellcheck="false"></textarea>
+
+<!-- Escape hatch if iOS ever leaves the page zoomed in. -->
+<button id="unzoom" hidden>Reset zoom</button>
+
+<!-- iOS has no vibration API; toggling a native switch is what makes the
+     Taptic Engine tick. Kept off-screen. -->
+<label id="hapticlabel" aria-hidden="true"><input type="checkbox" switch id="hapticswitch" tabindex="-1"></label>
+
+<script src="app.js"></script>
+</body>
+</html>

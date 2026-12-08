@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to PC Remote. Versions follow [Semantic Versioning](https://semver.org)
+(shown in the app without a trailing `.0`, so 1.0.0 appears as 1.0).
+The release workflow publishes the section matching each tag as its release notes.
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-07
+
+First public release.
+
+### Features
+- Turns an iPhone into a trackpad, keyboard, media remote, window switcher
+  and live screen viewer for a Windows PC, served from the PC over your own
+  Wi-Fi. No cloud, no account, nothing to install on the phone.
+- Encrypted with a certificate generated on the PC; a 6-digit pairing code that
+  changes every launch, with optional "remember this iPhone".
+- Windows installer (per user, no admin prompt) with Start menu entry,
+  optional desktop shortcut and a proper uninstaller, plus a portable exe.
+- Built-in updater: checks GitHub Releases (no sign-in needed), verifies each
+  download's SHA-256 and upgrades in place. Optional automatic install that
+  waits until no phone is connected.
+- Link to the official GitHub page in the window and in Settings.

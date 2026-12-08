@@ -1,0 +1,738 @@
+/* PC Remote — tuned for iPhone Safari, standalone (Home Screen) mode first. */
+
+:root {
+  --bg: #000;
+  --surface: #16171c;
+  --surface-2: #212329;
+  --line: #2c2e36;
+  --text: #f2f2f7;
+  --dim: #8e8e93;
+  --accent: #0a84ff;
+  --danger: #ff453a;
+  --ok: #30d158;
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+
+  --bar-h: 44px;
+  --tabs-h: 56px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.35 -apple-system, "SF Pro Text", system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  /* No double-tap zoom anywhere; taps fire immediately. */
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* iOS zooms the whole page in when a text field under 16px gets focus, and
+   then never zooms back out. Every field stays at 16px or above. */
+input, textarea, select { font-size: 16px !important; }
+
+/* ── Lock screen ────────────────────────────────────────────────── */
+
+#lock {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: radial-gradient(120% 80% at 50% 0%, #1a1d2b 0%, #000 65%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--safe-t) + 20px) 26px calc(var(--safe-b) + 20px);
+  transition: opacity .3s;
+}
+body:not(.locked) #lock { display: none; }
+/* Everything behind the lock screen stays hidden until we are paired. */
+body.locked #bar,
+body.locked main,
+body.locked #tabs { visibility: hidden; }
+
+.lockinner { width: 100%; max-width: 340px; text-align: center; }
+.lockicon {
+  width: 66px; height: 66px;
+  border-radius: 15px;
+  margin-bottom: 18px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .6);
+}
+#lock h1 { font-size: 25px; margin: 0 0 8px; letter-spacing: -.4px; }
+.locksub { color: var(--dim); font-size: 14px; margin: 0 0 30px; line-height: 1.5; }
+
+#boxes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
+}
+#boxes span {
+  height: 54px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 24px/1 "SF Mono", Menlo, monospace;
+  color: var(--text);
+  transition: border-color .15s, background .15s, transform .12s;
+}
+#boxes span.filled { background: var(--surface-2); border-color: #4a4d57; }
+#boxes span.next { border-color: var(--accent); }
+#boxes.wrong span {
+  border-color: var(--danger);
+  animation: shake .4s;
+}
+@keyframes shake {
+  10%, 90% { transform: translateX(-2px); }
+  30%, 70% { transform: translateX(4px); }
+  50% { transform: translateX(-4px); }
+}
+
+/* The real input sits invisibly behind the boxes and owns the keyboard. */
+#codeinput {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  height: 1px; width: 1px;
+}
+
+#lockmsg { min-height: 20px; margin: 0; font-size: 13px; color: var(--danger); }
+.lockhint { color: #55575f; font-size: 12px; margin: 22px 0 0; line-height: 1.5; }
+
+/* ── Status bar ─────────────────────────────────────────────────── */
+
+#bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: calc(var(--bar-h) + var(--safe-t));
+  padding: var(--safe-t) 14px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(14, 15, 19, .82);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: .5px solid var(--line);
+  z-index: 20;
+}
+
+.dot {
+  width: 9px; height: 9px; flex: 0 0 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  transition: background .2s;
+}
+.dot.on { background: var(--ok); box-shadow: 0 0 8px rgba(48, 209, 88, .7); }
+
+#title {
+  flex: 1;
+  font-size: 13px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ping { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+#hangup {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-size: 17px;
+  padding: 4px 2px 4px 8px;
+  line-height: 1;
+}
+#hangup:active { color: var(--danger); }
+
+/* ── Layout ─────────────────────────────────────────────────────── */
+
+main {
+  position: fixed;
+  top: calc(var(--bar-h) + var(--safe-t));
+  bottom: calc(var(--tabs-h) + var(--safe-b));
+  left: var(--safe-l);
+  right: var(--safe-r);
+  overflow: hidden;
+}
+
+.panel {
+  display: none;
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 12px 12px 28px;
+  flex-direction: column;
+  gap: 12px;
+}
+.panel.active { display: flex; }
+
+.row { display: flex; gap: 10px; }
+.grid { display: grid; gap: 8px; }
+.g2 { grid-template-columns: repeat(2, 1fr); }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.g5 { grid-template-columns: repeat(5, 1fr); }
+.g6 { grid-template-columns: repeat(6, 1fr); }
+.g5 .btn { padding-left: 2px; padding-right: 2px; font-size: 13px; }
+.modnote { margin: 0 0 -2px; }
+
+/* ── Buttons ────────────────────────────────────────────────────── */
+
+.btn {
+  appearance: none;
+  border: .5px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 500 15px/1 -apple-system, system-ui, sans-serif;
+  padding: 14px 6px;
+  border-radius: 12px;
+  min-height: 48px;
+  transition: transform .06s, background .12s;
+  touch-action: manipulation;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.btn:active, .btn.down {
+  background: #3a3d46;
+  transform: scale(.96);
+}
+.btn.primary { background: var(--accent); border-color: transparent; }
+.btn.primary:active { background: #339dff; }
+.btn.danger { background: #3a1e1e; border-color: #5a2a28; color: #ff6961; }
+.btn.danger:active { background: var(--danger); color: #fff; }
+.btn.big { min-height: 62px; font-size: 18px; }
+.btn.block { width: 100%; }
+.btn.wide { flex: 1.4; }
+.btns .btn { flex: 1; }
+.btn.mod.on {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+
+/* ── Trackpad ───────────────────────────────────────────────────── */
+
+#pad {
+  flex: 1;
+  min-height: 46vh;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, #1e2029 0%, #121319 70%);
+  border: .5px solid var(--line);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  position: relative;
+  overflow: hidden;
+}
+#pad.active { background: radial-gradient(120% 90% at 50% 0%, #262935 0%, #15161d 70%); }
+
+#padhint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: #55575f;
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity .25s;
+}
+#padhint b { font-size: 15px; color: #70737d; margin-bottom: 3px; }
+#pad.used #padhint { opacity: 0; }
+
+/* One-finger scroll strip down the right edge, like a laptop touchpad. */
+#edge {
+  position: absolute;
+  top: 10px; bottom: 10px; right: 6px;
+  width: 38px;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, .035);
+  border: .5px dashed #33363f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4a4d57;
+  font-size: 16px;
+  pointer-events: none;
+  transition: background .12s;
+}
+#edge.on { background: rgba(10, 132, 255, .18); border-color: var(--accent); color: var(--accent); }
+#pad.noedge #edge { display: none; }
+
+.padkeys .btn { min-height: 44px; padding: 10px 4px; font-size: 14px; }
+#padsettings > * + * { margin-top: 10px; }
+#padsettings .slider { background: var(--surface-2); }
+.btn.lit { background: var(--accent); border-color: transparent; color: #fff; }
+
+/* Ripple shown at the touch point on tap. */
+.ripple {
+  position: absolute;
+  width: 46px; height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  border: 2px solid rgba(10, 132, 255, .85);
+  pointer-events: none;
+  animation: ripple .42s ease-out forwards;
+}
+@keyframes ripple {
+  from { transform: scale(.35); opacity: 1; }
+  to   { transform: scale(1.5); opacity: 0; }
+}
+
+/* ── Sliders ────────────────────────────────────────────────────── */
+
+.slider {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  border: .5px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+input[type=range] {
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+}
+input[type=range]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: #3a3d46;
+}
+input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px; height: 26px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
+}
+
+/* ── Keys panel ─────────────────────────────────────────────────── */
+
+#capture {
+  position: fixed;
+  opacity: 0;
+  height: 1px;
+  width: 1px;
+  pointer-events: none;
+  top: 0; left: 0;
+  border: 0; padding: 0; resize: none;
+  caret-color: transparent;
+}
+
+#dpad {
+  display: grid;
+  grid-template-areas: ". u ." "l d r";
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+#dpad .btn { min-height: 54px; font-size: 20px; }
+
+details {
+  background: var(--surface);
+  border: .5px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+details > summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+  padding: 4px 0 10px;
+  cursor: pointer;
+  list-style: none;
+}
+details > summary::-webkit-details-marker { display: none; }
+details > summary::after { content: " ▾"; }
+details[open] > summary::after { content: " ▴"; }
+details > * + * { margin-top: 8px; }
+
+textarea#sendbox {
+  width: 100%;
+  background: var(--surface-2);
+  color: var(--text);
+  border: .5px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  font: 15px/1.4 -apple-system, system-ui, sans-serif;
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ── Media ──────────────────────────────────────────────────────── */
+
+.vol {
+  background: var(--surface);
+  border: .5px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+}
+.volhead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+#vollabel { color: var(--text); font-variant-numeric: tabular-nums; }
+.transport .btn { font-size: 26px; }
+
+/* ── Open windows list ──────────────────────────────────────────── */
+
+.applist { display: flex; flex-direction: column; gap: 8px; }
+
+.winrow {
+  display: flex;
+  align-items: stretch;
+  background: var(--surface);
+  border: .5px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.winrow.active { border-color: var(--accent); background: #16202e; }
+
+.winrow .pick {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--text);
+  padding: 12px 14px;
+  font: inherit;
+}
+.winrow .pick b {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.winrow .pick span {
+  display: block;
+  font-size: 11px;
+  color: var(--dim);
+  margin-top: 2px;
+}
+.winrow .pick:active { background: var(--surface-2); }
+
+.winrow .kill {
+  flex: 0 0 52px;
+  background: none;
+  border: 0;
+  border-left: .5px solid var(--line);
+  color: var(--dim);
+  font-size: 17px;
+}
+.winrow .kill:active { background: var(--danger); color: #fff; }
+
+/* ── System stats ───────────────────────────────────────────────── */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.stats > div {
+  background: var(--surface);
+  border: .5px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 13px;
+}
+.stats span { display: block; font-size: 11px; color: var(--dim); }
+.stats b {
+  display: block;
+  font-size: 19px;
+  font-weight: 600;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.stats > div[hidden] { display: none; }
+
+/* ── Screen mirror ──────────────────────────────────────────────── */
+
+#screenwrap {
+  position: relative;
+  background: #0a0b0f;
+  border: .5px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  min-height: 200px;
+  flex: 1;
+  touch-action: none;
+}
+#screen { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Magnifier that floats above the finger while aiming. */
+#loupe {
+  position: absolute;
+  width: 132px; height: 132px;
+  left: 0; top: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .9);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .7);
+  pointer-events: none;
+  display: none;
+  z-index: 3;
+}
+#loupe.on { display: block; }
+
+#screenoff {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 20px;
+  color: var(--dim);
+  font-size: 12px;
+  pointer-events: none;
+}
+#screenoff b { color: var(--text); font-size: 15px; }
+#screenoff.hide { display: none; }
+#screenoff.dim { background: rgba(0, 0, 0, .72); }
+#svstart { pointer-events: auto; margin-top: 10px; padding: 14px 22px; }
+#svstart[hidden] { display: none; }
+
+#svbadge {
+  position: absolute;
+  top: 8px; left: 8px;
+  padding: 4px 9px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, .6);
+  color: #fff;
+  font: 600 11px/1.2 -apple-system, system-ui, sans-serif;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s;
+  z-index: 2;
+}
+#svbadge.show { opacity: 1; }
+
+#svbar {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+.sv {
+  appearance: none;
+  border: .5px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 11px;
+  min-height: 50px;
+  padding: 5px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  touch-action: manipulation;
+  transition: transform .06s, background .12s;
+}
+.sv i { font-style: normal; font-size: 18px; line-height: 1; }
+.sv span { font: 500 9.5px/1 -apple-system, system-ui, sans-serif; color: var(--dim); }
+.sv:active { background: #3a3d46; transform: scale(.94); }
+.sv.lit { background: var(--accent); border-color: transparent; }
+.sv.lit span { color: #fff; }
+
+/* Full screen: the picture takes the whole display, toolbar floats on top. */
+body.svfull #bar,
+body.svfull #tabs { display: none; }
+body.svfull main { top: 0; bottom: 0; left: 0; right: 0; }
+body.svfull .panel[data-panel=screen] { padding: 0; gap: 0; }
+body.svfull .panel[data-panel=screen] > :not(#screenwrap):not(#svbar) { display: none; }
+body.svfull #screenwrap { border-radius: 0; border: 0; background: #000; }
+body.svfull #svbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 10px);
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 20px - var(--safe-l) - var(--safe-r)));
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(20, 21, 26, .78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 30;
+  transition: opacity .25s, transform .25s;
+}
+body.svfull #svbar .sv { min-height: 44px; background: rgba(255, 255, 255, .08); border-color: transparent; }
+body.svfull #svbar .sv.lit { background: var(--accent); }
+#svmin { display: none; }
+body.svfull #svbar { grid-template-columns: repeat(9, 1fr); }
+body.svfull #svmin { display: flex; }
+/* Tucked away: just a small tab in the corner, so the taskbar is reachable. */
+body.svfull.svbarmin #svbar {
+  left: auto;
+  right: calc(var(--safe-r) + 10px);
+  transform: none;
+  width: auto;
+  grid-template-columns: 1fr;
+  background: rgba(20, 21, 26, .55);
+}
+body.svfull.svbarmin #svbar .sv:not(#svmin) { display: none; }
+body.svfull.svbarmin #svmin { min-height: 38px; width: 50px; }
+body.svfull.kbopen main { bottom: var(--kb, 0px); }
+body.svfull.kbopen #svbar { bottom: calc(var(--kb, 0px) + 8px); }
+body.svfull #toast { bottom: calc(var(--safe-b) + 84px); }
+
+/* Off-screen switch used to drive iOS haptics. */
+#hapticlabel {
+  position: fixed;
+  left: -200px; top: 0;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.note { font-size: 12px; color: var(--dim); margin: 0; line-height: 1.45; }
+
+/* ── Tab bar ────────────────────────────────────────────────────── */
+
+#tabs {
+  position: fixed;
+  inset: auto 0 0 0;
+  height: calc(var(--tabs-h) + var(--safe-b));
+  padding-bottom: var(--safe-b);
+  display: flex;
+  background: rgba(14, 15, 19, .9);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-top: .5px solid var(--line);
+  z-index: 20;
+}
+.tab {
+  flex: 1;
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font: 500 10px/1 -apple-system, system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+}
+.tab i { font-style: normal; font-size: 20px; }
+.tab.active { color: var(--accent); }
+
+/* ── Toast ──────────────────────────────────────────────────────── */
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabs-h) + var(--safe-b) + 18px);
+  transform: translate(-50%, 14px);
+  background: rgba(44, 46, 54, .96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--text);
+  padding: 11px 18px;
+  border-radius: 22px;
+  font-size: 13px;
+  max-width: 80vw;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s, transform .22s;
+  z-index: 40;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ── Remember-this-device control ───────────────────────────────── */
+
+#remember {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 4px 0 16px;
+  font-size: 14px;
+  color: var(--dim);
+}
+#remember input {
+  appearance: none;
+  width: 22px; height: 22px;
+  flex: 0 0 22px;
+  border: 1.5px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  position: relative;
+  transition: background .15s, border-color .15s;
+}
+#remember input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+#remember input:checked::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+#reconnect { margin-bottom: 16px; }
+#reconnect[hidden] { display: none; }
+
+/* ── On-screen keyboard open ────────────────────────────────────── */
+/* Shrink the app to the space above the iOS keyboard so the trackpad and
+   keys stay usable while typing. */
+body.kbopen main { bottom: var(--kb, 0px); }
+body.kbopen #tabs { display: none; }
+body.kbopen #toast { bottom: calc(var(--kb, 0px) + 12px); }
+body.kbopen #pad { min-height: 120px; }
+body.kbopen #padhint { display: none; }
+
+/* ── Reset zoom escape hatch ────────────────────────────────────── */
+#unzoom {
+  position: fixed;
+  top: calc(var(--safe-t) + 52px);
+  right: 12px;
+  z-index: 80;
+  appearance: none;
+  border: 0;
+  border-radius: 18px;
+  padding: 9px 14px;
+  background: var(--accent);
+  color: #fff;
+  font: 600 13px/1 -apple-system, system-ui, sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
+}
+#unzoom[hidden] { display: none; }
