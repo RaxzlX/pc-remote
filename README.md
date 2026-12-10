@@ -282,6 +282,24 @@ The phone confirms each frame before the PC sends more, so the picture stays
 live instead of drifting behind on a slow connection. **Stream settings**
 shows the frame rate and size and lets you trade quality for speed.
 
+### Game
+Turns the iPhone into a game controller: turn it sideways and tap **Start
+controller**. There are two modes:
+
+- **Keyboard & mouse** works with any PC game. The left stick holds W/A/S/D
+  (or the arrow keys), dragging on the right half of the screen moves the
+  mouse to look around, and every button can be set to any key, mouse button
+  or scroll step (tap ✎). Keys are sent the way a physical keyboard sends
+  them, so games that ignore ordinary simulated typing still see them.
+- **Xbox controller** plugs a virtual Xbox 360 controller into Windows, with
+  two analog sticks, triggers and every button, for games with controller
+  support. This needs the free
+  [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) installed
+  on the PC once.
+
+Anything held down is let go of when you leave the controller, lock the
+phone or lose the connection, and the virtual Xbox controller is unplugged.
+
 ### Vibration feedback
 Clicks, buttons and gestures give a light tap you can feel. This uses the
 iPhone's switch haptic, which needs **iOS 18** or newer. Turn it off under
@@ -423,6 +441,7 @@ trust profile would then need the new one.
 | `src/paths.py` | Where the app reads its payload and writes its state |
 | `src/winput.py` | Windows input, windows, volume, clipboard, stats (ctypes) |
 | `src/wscreen.py` | Screen capture and encoding |
+| `src/xpad.py` | Virtual Xbox 360 controller via the ViGEmBus driver |
 | `src/www/` | The phone-side app |
 | `PC Remote.pyw` | Run the app from source (double-click) |
 | `scripts/build.py` | Builds the exe, and with `--release` the installer |

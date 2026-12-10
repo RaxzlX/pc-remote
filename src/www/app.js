@@ -23,6 +23,7 @@ const lockMsg = $('#lockmsg');
 function isLocked() { return document.body.classList.contains('locked'); }
 
 function showLock(message) {
+  if (document.body.classList.contains('gamefull')) setGameOpen(false);
   token = '';
   localStorage.removeItem(KEY);
   document.body.classList.add('locked');
@@ -238,6 +239,8 @@ function connect() {
     dot.classList.add('on');
     title.textContent = 'connected';
     resumeScreen();
+    // Back from a dropped connection mid-game: plug the Xbox pad back in.
+    if (gameXbox() && document.body.classList.contains('gamefull')) send('xp|on');
   };
 
   ws.onclose = async () => {
@@ -279,6 +282,8 @@ function connect() {
       if (screenOn) serverCursor(x, y);
     } else if (cmd === 'wins') {
       renderWindows(JSON.parse(rest));
+    } else if (cmd === 'xp') {
+      onXboxReply(rest);
     }
   };
 }
@@ -1754,11 +1759,437 @@ $('#svfull').addEventListener('click', () => {
 paintMode();
 paintToggle();
 
+// ─── Game controller ─────────────────────────────────────────────────
+//
+// A full-screen landscape controller. Every control holds its key down for
+// exactly as long as a finger is on it; the PC lets go of anything still
+// held if the phone leaves the controller or disconnects.
+
+const GAME_KEY = 'gamemap';
+const GAME_DEFAULTS = {
+  stick: 'wasd',
+  a: 'space', b: 'ctrl', x: 'r', y: 'e',
+  lb: 'q', rb: 'f', lt: 'rmb', rt: 'lmb', l3: 'shift',
+  select: 'tab', start: 'esc',
+  dup: '1', dright: '2', ddown: '3', dleft: '4',
+};
+const GAME_NAMES = {
+  a: 'Button A', b: 'Button B', x: 'Button X', y: 'Button Y',
+  lb: 'Left bumper (LB)', rb: 'Right bumper (RB)',
+  lt: 'Left trigger (LT)', rt: 'Right trigger (RT)', l3: 'L3',
+  select: 'Select', start: 'Start',
+  dup: 'D-pad up', dright: 'D-pad right', ddown: 'D-pad down', dleft: 'D-pad left',
+  stick: 'Left stick', r3: 'R3',
+};
+const STICK_KEYS = {
+  wasd: { up: 'w', left: 'a', down: 's', right: 'd' },
+  arrows: { up: 'up', left: 'left', down: 'down', right: 'right' },
+};
+const KEY_LABELS = {
+  lmb: 'L-Click', rmb: 'R-Click', mmb: 'M-Click', mb4: 'Mouse 4', mb5: 'Mouse 5',
+  wheelup: 'Wheel ↑', wheeldown: 'Wheel ↓',
+  space: 'Space', shift: 'Shift', ctrl: 'Ctrl', alt: 'Alt', tab: 'Tab',
+  esc: 'Esc', enter: 'Enter', backspace: '⌫', capslock: 'Caps',
+  up: '↑', down: '↓', left: '←', right: '→', '': '—',
+};
+const KEY_GROUPS = [
+  ['Mouse', ['lmb', 'rmb', 'mmb', 'wheelup', 'wheeldown', 'mb4', 'mb5']],
+  ['Common', ['space', 'shift', 'ctrl', 'alt', 'tab', 'esc', 'enter', 'backspace', 'capslock']],
+  ['Letters', 'abcdefghijklmnopqrstuvwxyz'.split('')],
+  ['Numbers', '1234567890'.split('')],
+  ['Arrows', ['up', 'down', 'left', 'right']],
+  ['Function', Array.from({ length: 12 }, (_, i) => 'f' + (i + 1))],
+  ['Other', ['']],
+];
+
+function keyLabel(k) {
+  if (k in KEY_LABELS) return KEY_LABELS[k];
+  return /^f\d+$/.test(k) ? k.toUpperCase() : k.toUpperCase();
+}
+
+let gameMap = loadGameMap();
+function loadGameMap() {
+  try {
+    return Object.assign({}, GAME_DEFAULTS, JSON.parse(localStorage.getItem(GAME_KEY)) || {});
+  } catch (e) { return Object.assign({}, GAME_DEFAULTS); }
+}
+function saveGameMap() { localStorage.setItem(GAME_KEY, JSON.stringify(gameMap)); }
+
+let gameSens = (+localStorage.getItem('gamesens') || 16) / 10;
+let gameInvert = localStorage.getItem('gameinvert') === '1';
+let gameEditing = false;
+let gameMode = localStorage.getItem('gamemode') === 'xbox' ? 'xbox' : 'keys';
+function gameXbox() { return gameMode === 'xbox'; }
+
+const gameEl = $('#game');
+const gameDown = new Set();          // keys this phone has pressed
+
+function gamePress(key, down) {
+  if (!key) return;
+  if (down) {
+    if (gameDown.has(key)) return;
+    gameDown.add(key);
+  } else {
+    if (!gameDown.has(key)) return;
+    gameDown.delete(key);
+  }
+  send('gk|' + key + '|' + (down ? 1 : 0));
+}
+
+function gameReleaseAll() {
+  gameDown.clear();
+  if (gameXbox()) xbReset(); else send('gku');
+  $$('#game .gb.down').forEach(b => b.classList.remove('down'));
+  resetStick();
+  resetRStick();
+  for (const id in btnPointers) delete btnPointers[id];
+  lookId = null;
+}
+
+// Labels: the pad name plus the key it is set to.
+function paintGame() {
+  $$('#game .gb[data-g]').forEach(b => {
+    const g = b.dataset.g;
+    if (!b.dataset.name) b.dataset.name = b.textContent.trim();
+    b.innerHTML = '';
+    b.append(b.dataset.name);
+    const small = document.createElement('small');
+    small.textContent = keyLabel(gameMap[g] || '');
+    b.append(small);
+  });
+  $('#gamesens').value = Math.round(gameSens * 10);
+  $('#gameinvert').textContent = 'Invert look: ' + (gameInvert ? 'on' : 'off');
+  $('#gameinvert').classList.toggle('primary', gameInvert);
+  gameEl.classList.toggle('xbox', gameXbox());
+  document.body.classList.toggle('gxbox', gameXbox());
+  $$('[data-gmode]').forEach(b => b.classList.toggle('on', b.dataset.gmode === gameMode));
+  $('#gamemodenote').innerHTML = gameXbox()
+    ? 'Your PC sees a real <b>Xbox controller</b>, with analog sticks. ' +
+      'Use it for games with controller support. Needs the free ViGEmBus ' +
+      'driver on the PC.'
+    : 'Sends <b>keys and mouse</b>, for any PC game. Every button can be ' +
+      'set to the key you want.';
+  $('#gamestickmode').textContent = 'Stick: ' + (gameMap.stick === 'arrows' ? 'Arrow keys' : 'WASD');
+}
+
+function setGameOpen(on) {
+  const wasOpen = document.body.classList.contains('gamefull');
+  if (on && !wasOpen && gameXbox()) { send('xp|on'); toast('Connecting Xbox controller…'); }
+  if (!on) {
+    gameReleaseAll();
+    if (wasOpen && gameXbox()) send('xp|off');
+    setGameEditing(false);
+    closePicker();
+  }
+  document.body.classList.toggle('gamefull', on);
+  if (on) { blurCapture(); paintGame(); }
+}
+
+function setGameEditing(on) {
+  gameEditing = on;
+  gameEl.classList.toggle('editing', on);
+  if (on) gameReleaseAll();
+}
+
+// ── Buttons ──
+
+const btnPointers = {};              // pointerId -> button element
+
+gameEl.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('.gb[data-g]');
+  if (!b) return;
+  e.preventDefault();
+  if (gameEditing) { openPicker(b.dataset.g); return; }
+  btnPointers[e.pointerId] = b;
+  b.classList.add('down');
+  if (gameXbox()) xbButton(b.dataset.g, true);
+  else gamePress(gameMap[b.dataset.g], true);
+  haptic();
+});
+
+function gameButtonUp(e) {
+  const b = btnPointers[e.pointerId];
+  if (!b) return;
+  delete btnPointers[e.pointerId];
+  // Another finger may still be on the same button.
+  if (Object.values(btnPointers).includes(b)) return;
+  b.classList.remove('down');
+  if (gameXbox()) xbButton(b.dataset.g, false);
+  else gamePress(gameMap[b.dataset.g], false);
+}
+['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, gameButtonUp));
+
+$('#gexit').addEventListener('pointerdown', (e) => { e.preventDefault(); setGameOpen(false); });
+$('#gedittoggle').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (gameXbox()) return;
+  setGameEditing(!gameEditing);
+  haptic();
+});
+
+// ── Stick ──
+
+const stickZone = $('#gstickzone');
+const stickEl = $('#gstick');
+const knobEl = $('#gknob');
+const STICK_R = 56;
+let stickId = null;
+let stickOrigin = null;
+let stickHeld = new Set();
+let stickHome = null;
+
+stickZone.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (gameEditing && !gameXbox()) { openPicker('stick'); return; }
+  if (stickId !== null) return;
+  stickId = e.pointerId;
+  if (!stickHome) stickHome = { left: stickEl.style.left, top: stickEl.style.top };
+  const zr = stickZone.getBoundingClientRect();
+  stickEl.style.left = (e.clientX - zr.left) + 'px';
+  stickEl.style.top = (e.clientY - zr.top) + 'px';
+  stickOrigin = { x: e.clientX, y: e.clientY };
+  stickEl.classList.add('on');
+  haptic();
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerId === stickId) moveStick(e.clientX - stickOrigin.x, e.clientY - stickOrigin.y);
+  else if (e.pointerId === lookId) moveLook(e);
+  else if (e.pointerId === rstickId) moveRStick(e.clientX - rstickOrigin.x, e.clientY - rstickOrigin.y);
+});
+
+function moveStick(dx, dy) {
+  const dist = Math.hypot(dx, dy);
+  const k = dist > STICK_R ? STICK_R / dist : 1;
+  knobEl.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+  if (gameXbox()) { xbStick('l', dx * k, dy * k); return; }
+  const want = new Set();
+  if (dist > 14) {
+    // 8 directions: a component past sin(22.5°) counts as pressed.
+    const nx = dx / dist, ny = dy / dist;
+    const keys = STICK_KEYS[gameMap.stick] || STICK_KEYS.wasd;
+    if (nx > 0.38) want.add(keys.right);
+    if (nx < -0.38) want.add(keys.left);
+    if (ny > 0.38) want.add(keys.down);
+    if (ny < -0.38) want.add(keys.up);
+  }
+  for (const key of stickHeld) if (!want.has(key)) gamePress(key, false);
+  for (const key of want) if (!stickHeld.has(key)) { gamePress(key, true); haptic(); }
+  stickHeld = want;
+}
+
+function resetStick() {
+  for (const key of stickHeld) gamePress(key, false);
+  stickHeld = new Set();
+  stickId = null;
+  if (gameXbox()) xbStick('l', 0, 0);
+  knobEl.style.transform = '';
+  stickEl.classList.remove('on');
+  if (stickHome) { stickEl.style.left = stickHome.left; stickEl.style.top = stickHome.top; }
+}
+
+['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, (e) => {
+  if (e.pointerId === stickId) resetStick();
+  if (e.pointerId === lookId) lookId = null;
+  if (e.pointerId === rstickId) resetRStick();
+}));
+
+// ── Xbox mode ──
+//
+// The PC plugs in a virtual Xbox 360 controller; the phone sends its whole
+// state (buttons, triggers, both sticks) whenever anything changes.
+
+const XB_BITS = {
+  dup: 0x0001, ddown: 0x0002, dleft: 0x0004, dright: 0x0008,
+  start: 0x0010, select: 0x0020, l3: 0x0040, r3: 0x0080,
+  lb: 0x0100, rb: 0x0200, guide: 0x0400,
+  a: 0x1000, b: 0x2000, x: 0x4000, y: 0x8000,
+};
+const xb = { buttons: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
+let xbQueued = false;
+
+function xbSend() {
+  if (xbQueued) return;
+  xbQueued = true;
+  requestAnimationFrame(() => {
+    xbQueued = false;
+    send(['xs', xb.buttons, xb.lt, xb.rt, xb.lx, xb.ly, xb.rx, xb.ry].join('|'));
+  });
+}
+
+function xbButton(g, down) {
+  if (g === 'lt' || g === 'rt') xb[g] = down ? 255 : 0;
+  else if (XB_BITS[g]) xb.buttons = down ? (xb.buttons | XB_BITS[g]) : (xb.buttons & ~XB_BITS[g]);
+  else return;
+  xbSend();
+}
+
+// Finger offset (px, up to STICK_R) -> stick axis; screen Y points down,
+// an Xbox stick's Y points up.
+function xbStick(side, dx, dy) {
+  const ax = Math.round(Math.max(-1, Math.min(1, dx / STICK_R)) * 32767);
+  const ay = Math.round(Math.max(-1, Math.min(1, -dy / STICK_R)) * 32767);
+  xb[side + 'x'] = ax;
+  xb[side + 'y'] = ay;
+  xbSend();
+}
+
+function xbReset() {
+  Object.assign(xb, { buttons: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 });
+  send('xs|0|0|0|0|0|0|0');
+}
+
+function onXboxReply(rest) {
+  if (rest === 'ok') { toast('Xbox controller connected'); xbSend(); return; }
+  if (!document.body.classList.contains('gamefull')) return;
+  setGameOpen(false);
+  $('#gamemodenote').innerHTML = rest === 'err|driver'
+    ? '<b>The PC needs the free ViGEmBus driver</b> for Xbox mode. On the ' +
+      'PC, download and install it from ' +
+      '<b>github.com/nefarius/ViGEmBus/releases</b>, then try again.'
+    : '<b>The PC could not add an Xbox controller.</b> Try again, or ' +
+      'restart PC Remote on the PC.';
+  toast('Xbox controller not available');
+}
+
+const rstickEl = $('#grstick');
+const rknobEl = rstickEl.querySelector('.gknob');
+let rstickId = null;
+let rstickOrigin = null;
+
+function startRStick(e) {
+  if (rstickId !== null) return;
+  rstickId = e.pointerId;
+  const zr = lookEl.getBoundingClientRect();
+  rstickEl.style.left = (e.clientX - zr.left) + 'px';
+  rstickEl.style.top = (e.clientY - zr.top) + 'px';
+  rstickOrigin = { x: e.clientX, y: e.clientY };
+  rstickEl.classList.add('on');
+  haptic();
+}
+
+function moveRStick(dx, dy) {
+  const dist = Math.hypot(dx, dy);
+  const k = dist > STICK_R ? STICK_R / dist : 1;
+  rknobEl.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+  xbStick('r', dx * k, dy * k);
+}
+
+function resetRStick() {
+  if (rstickId !== null && gameXbox()) xbStick('r', 0, 0);
+  rstickId = null;
+  rknobEl.style.transform = '';
+  rstickEl.classList.remove('on');
+  rstickEl.style.left = '';
+  rstickEl.style.top = '';
+}
+
+// ── Look ──
+
+const lookEl = $('#glook');
+let lookId = null;
+let lookLast = null;
+let lookAcc = { x: 0, y: 0 };
+let lookQueued = false;
+
+lookEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (gameXbox()) { startRStick(e); return; }
+  if (gameEditing || lookId !== null) return;
+  lookId = e.pointerId;
+  lookLast = { x: e.clientX, y: e.clientY };
+});
+
+function moveLook(e) {
+  lookAcc.x += (e.clientX - lookLast.x) * gameSens;
+  lookAcc.y += (e.clientY - lookLast.y) * gameSens * (gameInvert ? -1 : 1);
+  lookLast = { x: e.clientX, y: e.clientY };
+  if (!lookQueued) { lookQueued = true; requestAnimationFrame(flushLook); }
+}
+
+function flushLook() {
+  lookQueued = false;
+  const dx = Math.trunc(lookAcc.x), dy = Math.trunc(lookAcc.y);
+  if (!dx && !dy) return;
+  lookAcc.x -= dx; lookAcc.y -= dy;
+  send('gl|' + dx + '|' + dy);
+}
+
+// ── Picking keys ──
+
+let pickerFor = null;
+
+function openPicker(g) {
+  pickerFor = g;
+  $('#gptitle').textContent = GAME_NAMES[g] || g;
+  const box = $('#gpkeys');
+  box.innerHTML = '';
+  const groups = g === 'stick'
+    ? [['Moves with', [['wasd', 'W A S D'], ['arrows', 'Arrow keys']]]]
+    : KEY_GROUPS.map(([title, keys]) => [title, keys.map(k => [k, keyLabel(k)])]);
+  for (const [title, keys] of groups) {
+    const h = document.createElement('h4');
+    h.textContent = title;
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    for (const [k, label] of keys) {
+      const c = document.createElement('button');
+      c.className = 'chip' + ((gameMap[g] || '') === k ? ' on' : '');
+      c.textContent = k === '' ? 'Nothing' : label;
+      c.addEventListener('click', () => {
+        gameMap[g] = k;
+        saveGameMap();
+        paintGame();
+        closePicker();
+      });
+      chips.append(c);
+    }
+    box.append(h, chips);
+  }
+  $('#gpicker').hidden = false;
+}
+function closePicker() { $('#gpicker').hidden = true; pickerFor = null; }
+$('#gpclose').addEventListener('click', closePicker);
+$('#gpicker').addEventListener('click', (e) => { if (e.target.id === 'gpicker') closePicker(); });
+
+// ── Game tab ──
+
+$('#gamestart').addEventListener('click', () => setGameOpen(true));
+$$('[data-gmode]').forEach(b => b.addEventListener('click', () => {
+  gameMode = b.dataset.gmode;
+  localStorage.setItem('gamemode', gameMode);
+  paintGame();
+}));
+$('#gameedit').addEventListener('click', () => { setGameOpen(true); setGameEditing(true); });
+$('#gamereset').addEventListener('click', () => {
+  if (!confirm('Put every button back to its default key?')) return;
+  gameMap = Object.assign({}, GAME_DEFAULTS);
+  saveGameMap();
+  paintGame();
+  toast('Buttons reset');
+});
+$('#gamesens').addEventListener('input', (e) => {
+  gameSens = e.target.value / 10;
+  localStorage.setItem('gamesens', e.target.value);
+});
+$('#gameinvert').addEventListener('click', () => {
+  gameInvert = !gameInvert;
+  localStorage.setItem('gameinvert', gameInvert ? '1' : '0');
+  paintGame();
+});
+$('#gamestickmode').addEventListener('click', () => {
+  gameMap.stick = gameMap.stick === 'arrows' ? 'wasd' : 'arrows';
+  saveGameMap();
+  paintGame();
+});
+paintGame();
+
 // ─── Lifecycle ───────────────────────────────────────────────────────
 
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) {
     if (screenOn) send('sv|0');
+    if (document.body.classList.contains('gamefull')) gameReleaseAll();
     if (dragLock) setDragLock(false);
     if (svDrag) setSvDrag(false);
     stopMomentum();

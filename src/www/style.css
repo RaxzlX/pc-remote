@@ -633,7 +633,8 @@ body.svfull #toast { bottom: calc(var(--safe-b) + 84px); }
   z-index: 20;
 }
 .tab {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   appearance: none;
   border: 0;
   background: none;
@@ -646,7 +647,15 @@ body.svfull #toast { bottom: calc(var(--safe-b) + 84px); }
   gap: 4px;
   padding: 0;
 }
-.tab i { font-style: normal; font-size: 20px; }
+.tab svg {
+  width: 25px; height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
 .tab.active { color: var(--accent); }
 
 /* ── Toast ──────────────────────────────────────────────────────── */
@@ -736,3 +745,303 @@ body.kbopen #padhint { display: none; }
   box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
 }
 #unzoom[hidden] { display: none; }
+
+/* ── Game controller ────────────────────────────────────────────── */
+
+.panel[data-panel=game] .slider { flex: none; }
+.gamehero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  padding: 18px 12px 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.gamehero b { color: var(--text); font-size: 18px; }
+.gameicon { font-size: 44px; line-height: 1; margin-bottom: 4px; }
+
+#game {
+  --gl: calc(var(--safe-l) + 14px);
+  --gr: calc(var(--safe-r) + 14px);
+  --gt: calc(var(--safe-t) + 10px);
+  --gbm: calc(var(--safe-b) + 12px);
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: radial-gradient(90% 120% at 50% 100%, #161923 0%, #050507 70%);
+  touch-action: none;
+  overflow: hidden;
+}
+body.gamefull #game { display: block; }
+body.gamefull #bar,
+body.gamefull #tabs,
+body.gamefull main { display: none; }
+
+/* Right part of the screen: drag anywhere that isn't a button to look. */
+#glook {
+  position: absolute;
+  top: 0; bottom: 0; right: 0;
+  left: 40%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(var(--gbm) + 4px);
+}
+#glook span {
+  font-size: 11px;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .16);
+  pointer-events: none;
+  margin-right: 210px;
+}
+
+/* Left part: the stick appears wherever the thumb lands. */
+#gstickzone {
+  position: absolute;
+  left: 0; bottom: 0;
+  top: calc(var(--gt) + 56px);
+  width: 40%;
+}
+.gstick {
+  --size: 132px;
+  position: absolute;
+  width: var(--size); height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.05) 0%, rgba(255,255,255,.09) 100%);
+  border: 1.5px solid rgba(255, 255, 255, .14);
+  pointer-events: none;
+}
+.gstick.on { border-color: rgba(10, 132, 255, .7); }
+.gknob {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 58px; height: 58px;
+  margin: -29px 0 0 -29px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #3b3f4a, #23262e);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255,255,255,.12);
+}
+.gstick.on .gknob { background: linear-gradient(180deg, #2b8cff, #0a6cdf); }
+
+.gb {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--text);
+  font: 600 15px/1 -apple-system, system-ui, sans-serif;
+  background: linear-gradient(180deg, #2a2d35, #1d1f25);
+  border: .5px solid rgba(255, 255, 255, .1);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .5);
+  transition: transform .05s, background .08s;
+}
+.gb small {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, .5);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 3px;
+}
+.gb.down {
+  background: linear-gradient(180deg, #2b8cff, #0a6cdf);
+  transform: scale(.93);
+}
+.gb.down small { color: rgba(255, 255, 255, .85); }
+
+.gshoulder {
+  top: var(--gt);
+  width: 84px; height: 46px;
+  border-radius: 12px;
+  left: calc(var(--gl) + var(--x) * 92px);
+}
+.gshoulder.gr { left: auto; right: calc(var(--gr) + var(--x) * 92px); }
+
+#gmid {
+  position: absolute;
+  top: var(--gt);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+}
+#gmid .gb { position: relative; }
+.gsmall {
+  min-width: 58px; height: 36px;
+  padding: 0 10px;
+  border-radius: 18px;
+  font-size: 12px;
+  flex-direction: row;
+  gap: 5px;
+}
+.gsmall small { padding: 0; }
+.gtool { min-width: 40px; padding: 0; color: var(--dim); font-size: 15px; }
+
+#gdpad {
+  position: absolute;
+  left: 40%;
+  bottom: var(--gbm);
+  width: 128px; height: 128px;
+  transform: translateX(-12px);
+}
+.gd {
+  width: 44px; height: 44px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.gd small { font-size: 9px; }
+.gd[data-g=dup] { left: 42px; top: 0; }
+.gd[data-g=dleft] { left: 0; top: 42px; }
+.gd[data-g=dright] { right: 0; top: 42px; }
+.gd[data-g=ddown] { left: 42px; bottom: 0; }
+
+.gl3 {
+  left: var(--gl);
+  bottom: var(--gbm);
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  font-size: 13px;
+}
+
+#gface {
+  position: absolute;
+  right: calc(var(--gr) + 8px);
+  bottom: calc(var(--gbm) + 6px);
+  width: 186px; height: 186px;
+}
+.gf {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  font-size: 21px;
+}
+.gf[data-g=y] { left: 61px; top: 0; color: #ffd60a; }
+.gf[data-g=x] { left: 0; top: 61px; color: #64d2ff; }
+.gf[data-g=b] { right: 0; top: 61px; color: #ff6961; }
+.gf[data-g=a] { left: 61px; bottom: 0; color: #30d158; }
+.gf.down { color: #fff; }
+
+/* Edit mode: every control shows it can be changed. */
+#gediting {
+  display: none;
+  position: absolute;
+  top: calc(var(--gt) + 50px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  color: #fff;
+  background: rgba(10, 132, 255, .9);
+  padding: 7px 12px;
+  border-radius: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#game.editing #gediting { display: block; }
+#game.editing .gb[data-g],
+#game.editing #gstick { outline: 1.5px dashed rgba(10, 132, 255, .9); outline-offset: 2px; }
+#game.editing #gedittoggle { background: var(--accent); color: #fff; }
+#game.editing #glook span { visibility: hidden; }
+
+#grotate {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #050507;
+  color: var(--dim);
+  font-size: 15px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+#grotate div { font-size: 46px; color: var(--accent); }
+@media (orientation: portrait) {
+  #grotate { display: flex; }
+}
+
+#gpicker {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--gt) var(--gr) var(--gbm) var(--gl);
+}
+#gpicker[hidden] { display: none; }
+.gpsheet {
+  width: min(620px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: .5px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.gphead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+  border-bottom: .5px solid var(--line);
+}
+.gphead .btn { min-height: 36px; padding: 8px 16px; }
+#gpkeys {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 10px 12px 14px;
+}
+#gpkeys h4 {
+  margin: 8px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: .4px;
+}
+#gpkeys .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#gpkeys .chip {
+  appearance: none;
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: .5px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 500 13px/1 -apple-system, system-ui, sans-serif;
+}
+#gpkeys .chip.on { background: var(--accent); border-color: transparent; color: #fff; }
+
+#gstick { left: calc(var(--gl) + 84px); top: 58%; }
+
+/* Xbox mode: the look pad becomes the right stick, buttons are fixed. */
+#grstick { display: none; left: 38%; top: 40%; }
+#game.xbox #grstick { display: block; }
+#game.xbox #glook span,
+#game.xbox .gb small,
+#game.xbox #gedittoggle { display: none; }
+.gxonly { display: none !important; }
+#game.xbox .gxonly { display: flex !important; }
+.gguide { min-width: 40px; padding: 0; font-size: 19px; }
+.gr3 {
+  right: calc(var(--gr) + 210px);
+  bottom: var(--gbm);
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.gamemodes .btn.on { background: var(--accent); border-color: transparent; color: #fff; }
+body.gxbox .keysonly { display: none; }

@@ -6,6 +6,16 @@ The release workflow publishes the section matching each tag as its release note
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
+### Added
+- **Game** tab: a full-screen landscape game controller.
+  - Keyboard & mouse mode: a movement stick, a look pad and 15 buttons, each
+    mappable to any key, mouse button or scroll step.
+  - Xbox controller mode: a virtual Xbox 360 controller with analog sticks,
+    using the ViGEmBus driver.
+- New tab bar icons, all drawn the same size.
+
 ## [1.0.0] - 2026-12-07
 
 First public release.

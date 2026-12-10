@@ -337,6 +337,93 @@ def hotkey(*names):
     return True
 
 
+# ---------------------------------------------------------------------------
+# Game controller
+# ---------------------------------------------------------------------------
+#
+# Games read the keyboard through DirectInput / Raw Input, which look at the
+# hardware scan code and ignore the virtual-key code most apps use. So game
+# keys go out as scan codes, exactly like a physical keyboard would send them.
+
+MAPVK_VK_TO_VSC = 0
+user32.MapVirtualKeyW.argtypes = (wintypes.UINT, wintypes.UINT)
+user32.MapVirtualKeyW.restype = wintypes.UINT
+
+# Mouse buttons and wheel steps a controller button can be mapped to.
+GAME_MOUSE = {"lmb": "left", "rmb": "right", "mmb": "middle",
+              "mb4": "back", "mb5": "forward"}
+GAME_WHEEL = {"wheelup": 1, "wheeldown": -1}
+
+
+def game_key(name, down):
+    """Press or release one controller-mapped key. Returns False if unknown."""
+    name = str(name).strip().lower()
+    if name in GAME_MOUSE:
+        (mouse_down if down else mouse_up)(GAME_MOUSE[name])
+        return True
+    if name in GAME_WHEEL:
+        if down:
+            scroll(GAME_WHEEL[name])
+        return True
+    vk = _vk_of(name)
+    if vk is None:
+        return False
+    scan = user32.MapVirtualKeyW(vk, MAPVK_VK_TO_VSC)
+    if not scan:
+        return key_down(name) if down else key_up(name)
+    flags = KEYEVENTF_SCANCODE
+    if vk in _EXTENDED:
+        flags |= KEYEVENTF_EXTENDEDKEY
+    if not down:
+        flags |= KEYEVENTF_KEYUP
+    _send(_key_input(vk=vk, scan=scan, flags=flags))
+    return True
+
+
+class GamePad:
+    """What one phone's controller is holding down right now.
+
+    Every key the phone presses is remembered so it can be let go of when the
+    phone says so, disconnects, or the session ends. A stuck W key in a game
+    is the one thing this must never leave behind.
+    """
+
+    MAX_HELD = 32
+
+    def __init__(self, press=None):
+        self._press = press or game_key
+        self.held = set()
+        self._lock = threading.Lock()
+
+    def set(self, name, down):
+        name = str(name).strip().lower()
+        if not name:
+            return False
+        with self._lock:
+            if down:
+                if name in self.held or len(self.held) >= self.MAX_HELD:
+                    return False
+                if not self._press(name, True):
+                    return False
+                if name not in GAME_WHEEL:
+                    self.held.add(name)
+                return True
+            if name not in self.held:
+                return False
+            self.held.discard(name)
+            self._press(name, False)
+            return True
+
+    def release_all(self):
+        with self._lock:
+            held, self.held = self.held, set()
+            for name in held:
+                try:
+                    self._press(name, False)
+                except Exception:
+                    pass
+
+
 def type_text(text):
     """
     Type a string as literal Unicode.

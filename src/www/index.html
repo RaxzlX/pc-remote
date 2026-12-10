@@ -382,16 +382,101 @@
     </details>
   </section>
 
+  <!-- Game controller -->
+  <section class="panel" data-panel="game">
+    <div class="gamehero">
+      <div class="gameicon">🎮</div>
+      <b>Game controller</b>
+      <span>Turn your iPhone sideways and play PC games with a stick,
+        buttons and a look pad.</span>
+    </div>
+    <button class="btn primary big block" id="gamestart">Start controller</button>
+    <div class="grid g2 gamemodes">
+      <button class="btn" data-gmode="keys">Keyboard &amp; mouse</button>
+      <button class="btn" data-gmode="xbox">Xbox controller</button>
+    </div>
+    <p class="note" id="gamemodenote"></p>
+    <label class="slider keysonly">
+      <span>Look sensitivity</span>
+      <input type="range" id="gamesens" min="2" max="60" value="16">
+    </label>
+    <div class="grid g2 keysonly">
+      <button class="btn" id="gameinvert">Invert look: off</button>
+      <button class="btn" id="gamestickmode">Stick: WASD</button>
+    </div>
+    <div class="grid g2 keysonly">
+      <button class="btn" id="gameedit">✎ Change buttons</button>
+      <button class="btn" id="gamereset">Reset buttons</button>
+    </div>
+    <p class="note keysonly">The <b>left stick</b> holds movement keys, the <b>right
+      half</b> of the screen moves the mouse to look around, and every button
+      can be set to any key or mouse button. Click into your game on the PC
+      first so it gets the input. Works best with the app added to your Home
+      Screen, so Safari's bars don't get in the way.</p>
+  </section>
+
 </main>
 
 <nav id="tabs">
-  <button class="tab active" data-tab="pad"><i>⊹</i>Pad</button>
-  <button class="tab" data-tab="keys"><i>⌨</i>Keys</button>
-  <button class="tab" data-tab="apps"><i>▤</i>Apps</button>
-  <button class="tab" data-tab="media"><i>♪</i>Media</button>
-  <button class="tab" data-tab="screen"><i>▣</i>Screen</button>
-  <button class="tab" data-tab="power"><i>⏻</i>Power</button>
+  <button class="tab active" data-tab="pad"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M3 14.5h18M12 14.5v5"/></svg>Pad</button>
+  <button class="tab" data-tab="keys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7.5 14h9"/></svg>Keys</button>
+  <button class="tab" data-tab="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M6.5 6.5h.01M9 6.5h.01"/></svg>Apps</button>
+  <button class="tab" data-tab="media"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5.5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16.5" r="3"/></svg>Media</button>
+  <button class="tab" data-tab="screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Screen</button>
+  <button class="tab" data-tab="game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10a4 4 0 0 1 3.95 3.4l1 6.6a2.6 2.6 0 0 1-4.6 2.1L15.5 15h-7l-1.85 2.1a2.6 2.6 0 0 1-4.6-2.1l1-6.6A4 4 0 0 1 7 5z"/><path d="M7 10.5h4M9 8.5v4M15.5 9.5h.01M17.5 11.5h.01"/></svg>Game</button>
+  <button class="tab" data-tab="power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8.5"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Power</button>
 </nav>
+
+<!-- Full-screen game controller. Lives outside main so it covers everything. -->
+<div id="game" aria-label="Game controller">
+  <div id="glook"><span>drag to look</span>
+    <div id="grstick" class="gstick"><div class="gknob"></div></div>
+  </div>
+  <div id="gstickzone">
+    <div id="gstick" class="gstick"><div id="gknob" class="gknob"></div></div>
+  </div>
+
+  <div class="gb gshoulder" data-g="lt" style="--x:0;--y:0">LT</div>
+  <div class="gb gshoulder" data-g="lb" style="--x:1;--y:0">LB</div>
+  <div class="gb gshoulder gr" data-g="rb" style="--x:1;--y:0">RB</div>
+  <div class="gb gshoulder gr" data-g="rt" style="--x:0;--y:0">RT</div>
+
+  <div id="gmid">
+    <div class="gb gsmall" data-g="select">Select</div>
+    <div class="gb gsmall gtool" id="gedittoggle">✎</div>
+    <div class="gb gsmall gxonly gguide" data-g="guide">Ⓧ</div>
+    <div class="gb gsmall gtool" id="gexit">✕</div>
+    <div class="gb gsmall" data-g="start">Start</div>
+  </div>
+
+  <div id="gdpad">
+    <div class="gb gd" data-g="dup">▲</div>
+    <div class="gb gd" data-g="dleft">◀</div>
+    <div class="gb gd" data-g="dright">▶</div>
+    <div class="gb gd" data-g="ddown">▼</div>
+  </div>
+
+  <div class="gb gl3" data-g="l3">L3</div>
+  <div class="gb gr3 gxonly" data-g="r3">R3</div>
+
+  <div id="gface">
+    <div class="gb gf" data-g="y">Y</div>
+    <div class="gb gf" data-g="x">X</div>
+    <div class="gb gf" data-g="b">B</div>
+    <div class="gb gf" data-g="a">A</div>
+  </div>
+
+  <div id="gediting">Tap a button to change its key · tap ✎ when done</div>
+  <div id="grotate"><div>⟳</div>Turn your iPhone sideways</div>
+
+  <div id="gpicker" hidden>
+    <div class="gpsheet">
+      <div class="gphead"><b id="gptitle">Button</b>
+        <button class="btn" id="gpclose">Done</button></div>
+      <div id="gpkeys"></div>
+    </div>
+  </div>
+</div>
 
 <div id="toast"></div>
 

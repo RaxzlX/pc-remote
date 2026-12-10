@@ -26,6 +26,7 @@ import security
 import tlscert
 import winput
 import wscreen
+import xpad
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WWW = paths.resource("www")
@@ -358,6 +359,11 @@ class Controller:
         # and the picture stays live instead of drifting seconds behind.
         self.credits = 2
         self.credit_event = threading.Event()
+        # Keys and buttons the Game controller is holding down.
+        self.gamepad = winput.GamePad()
+        # Virtual Xbox controller, plugged in while the phone is in Xbox mode.
+        self.xbox = None
+        self.xbox_lock = threading.Lock()
 
     @property
     def config(self):
@@ -416,6 +422,30 @@ class Controller:
 
         elif cmd == "ku":
             winput.key_up(parts[1])
+
+        elif cmd == "gk":
+            # Game controller button: gk|<key>|1 presses, gk|<key>|0 lets go.
+            self.gamepad.set(parts[1] if len(parts) > 1 else "", num(2) > 0)
+
+        elif cmd == "gku":
+            self.gamepad.release_all()
+
+        elif cmd == "xp":
+            # xp|on plugs a virtual Xbox controller in, xp|off unplugs it.
+            on = len(parts) > 1 and parts[1] == "on"
+            threading.Thread(target=self._set_xbox, args=(on,), daemon=True).start()
+
+        elif cmd == "xs":
+            # Full controller state: buttons, triggers 0..255, sticks -32768..32767.
+            pad = self.xbox
+            if pad is not None:
+                pad.update(*(int(num(i)) for i in range(1, 8)))
+
+        elif cmd == "gl":
+            # Game look: raw mouse movement, already scaled on the phone.
+            dx = min(max(num(1), -2000.0), 2000.0)
+            dy = min(max(num(2), -2000.0), 2000.0)
+            winput.move_relative(dx, dy)
 
         elif cmd == "hk":
             winput.hotkey(*[k for k in parts[1].split(",") if k])
@@ -618,9 +648,43 @@ class Controller:
             detail.close()
             self.grabber = None
 
+    def _set_xbox(self, on):
+        with self.xbox_lock:
+            if not on:
+                self._set_xbox_off_locked()
+                return
+            if self.xbox is None:
+                try:
+                    self.xbox = xpad.XboxPad()
+                except xpad.XboxPadError as exc:
+                    self._reply("xp|err|%s" % exc)
+                    return
+                except Exception:
+                    traceback.print_exc()
+                    self._reply("xp|err|failed")
+                    return
+            if self.alive:
+                self._reply("xp|ok")
+            else:
+                self._set_xbox_off_locked()
+
+    def _set_xbox_off_locked(self):
+        pad, self.xbox = self.xbox, None
+        if pad is not None:
+            pad.close()
+
+    def _reply(self, text):
+        try:
+            self.ws.send_text(text)
+        except Exception:
+            pass
+
     def stop(self):
         self.alive = False
         self.stream_on = False
+        self.gamepad.release_all()
+        with self.xbox_lock:
+            self._set_xbox_off_locked()
         self.credit_event.set()
 
 
