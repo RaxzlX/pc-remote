@@ -1,13 +1,13 @@
 # PC Remote — control Windows from your iPhone
 
-![PC Remote: your iPhone becomes a trackpad, keyboard, media remote and screen viewer for your PC](docs/screenshots/hero.png)
+![PC Remote: your iPhone becomes a trackpad, keyboard, media remote, screen viewer and game controller for your PC](docs/screenshots/hero.png)
 
 <p align="center">
   <a href="https://github.com/RaxzlX/pc-remote/releases/latest"><b>Download the latest release</b></a>
 </p>
 
 A desktop app that turns your iPhone into a trackpad, keyboard, media remote,
-and screen viewer for this PC. Everything runs on your own Wi-Fi — no account,
+screen viewer and game controller for this PC. Everything runs on your own Wi-Fi — no account,
 no cloud service, no App Store purchase.
 
 The connection is encrypted, and your phone has to enter a 6-digit code shown
@@ -17,9 +17,14 @@ a phone you tell it to remember never has to type it again.
 ## Screenshots
 
 **On your iPhone:** pair once, then use the trackpad, keyboard, window
-switcher, media controls, live screen view and power menu.
+switcher, media controls, live screen view, game controller and power menu.
 
-![The seven phone screens: pairing, trackpad, keyboard, window switcher, media and presenter, live screen, power and stats](docs/screenshots/phone-screens.png)
+![The eight phone screens: pairing, trackpad, keyboard, window switcher, media and presenter, live screen, game controller, power and stats](docs/screenshots/phone-screens.png)
+
+**Play games:** turn the phone sideways for a controller that sends keys and
+mouse to any game, or shows up in Windows as a real Xbox controller.
+
+![The game controller on a phone held sideways, in keyboard and mouse mode and in Xbox controller mode](docs/screenshots/game-controller.png)
 
 **On your PC:** the pairing code, connected phones, one-click updates and
 settings.
@@ -285,6 +290,8 @@ shows the frame rate and size and lets you trade quality for speed.
 ### Game
 Turns the iPhone into a game controller: turn it sideways and tap **Start
 controller**. There are two modes:
+
+![Keyboard and mouse mode, and Xbox controller mode](docs/screenshots/game-controller.png)
 
 - **Keyboard & mouse** works with any PC game. The left stick holds W/A/S/D
   (or the arrow keys), dragging on the right half of the screen moves the
