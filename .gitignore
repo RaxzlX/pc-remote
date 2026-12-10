@@ -18,6 +18,8 @@ imgui.ini
 # App state when running from source
 config.json
 error.log
+update.log
+update-setup.log
 *.old
 
 # Editors
