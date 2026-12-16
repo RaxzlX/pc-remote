@@ -6,6 +6,15 @@ The release workflow publishes the section matching each tag as its release note
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-15
+
+### Fixed
+- The on-screen keyboard no longer covers the **Send text & clipboard** box on the
+  Keys tab. The page now shrinks to fit above it and scrolls the box into view.
+- iOS can leave a black strip below the tab bar after the keyboard closes, when the
+  app is opened from the Home Screen. The app now notices and makes iOS measure the
+  screen again, instead of staying that way until it is force-quit.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

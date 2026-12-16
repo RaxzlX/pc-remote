@@ -2242,19 +2242,96 @@ document.addEventListener('touchmove', (e) => {
 }, { passive: false });
 
 // Track the on-screen keyboard and zoom state together.
+let kbHeight = 0;
 function onViewport() {
   if (!vv) return;
   const zoomed = pageZoomed();
   $('#unzoom').hidden = !zoomed;
-  const kb = zoomed ? 0 : Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+  // Measure against the layout height, which the keyboard never changes.
+  // innerHeight can shrink along with it, and vv.offsetTop is only how far iOS
+  // has panned the page: for a box low on the screen that pan is as big as the
+  // keyboard, so subtracting it made the keyboard look closed.
+  const full = document.documentElement.clientHeight;
+  const kb = zoomed ? 0 : Math.max(0, Math.round(full - vv.height));
   document.documentElement.style.setProperty('--kb', kb + 'px');
   document.body.classList.toggle('kbopen', kb > 80);
   // iOS likes to pan the whole page up when the keyboard opens; undo that.
   if (!zoomed && (window.scrollY || vv.offsetTop)) window.scrollTo(0, 0);
+  if (kb !== kbHeight) {
+    const wasOpen = kbHeight > 80;
+    kbHeight = kb;
+    if (kb > 80) revealField();
+    else if (wasOpen) healSoon();
+  }
 }
+
+// Undoing the pan leaves the field being typed in wherever it was, so scroll
+// its panel instead: the whole card if it fits (buttons included), else just
+// the field.
+function revealField() {
+  const el = document.activeElement;
+  const panel = el && el.matches('input, textarea') && el.closest('.panel');
+  if (!panel) return;
+  const view = panel.getBoundingClientRect();
+  const gap = 12;
+  let box = (el.closest('details') || el).getBoundingClientRect();
+  if (box.height > view.height - gap * 2) box = el.getBoundingClientRect();
+  if (box.bottom > view.bottom - gap) panel.scrollTop += box.bottom - view.bottom + gap;
+  else if (box.top < view.top + gap) panel.scrollTop += box.top - view.top - gap;
+}
+
+// Once the keyboard has been up, iOS can leave a Home Screen app thinking the
+// screen is shorter than it is, by the height of the status bar. The tab bar
+// then floats above a black strip until the app is force-quit. Nothing in the
+// page's own layout is wrong, so the cure is to make iOS measure it again.
+function missingHeight() {
+  if (!navigator.standalone || pageZoomed()) return 0;   // Safari has real toolbars
+  // iOS reports screen.width/height for portrait whichever way it is held.
+  const w = window.innerWidth;
+  const full = w === screen.width ? screen.height : w === screen.height ? screen.width : 0;
+  return Math.max(0, full - document.documentElement.clientHeight);
+}
+
+const typing = () => {
+  const el = document.activeElement;
+  return !!el && el.matches('textarea, input:not([type=range]):not([type=checkbox])');
+};
+
+function healViewport(attempt) {
+  if (typing() || kbHeight > 80 || missingHeight() <= 4) return;
+  if (attempt === 0) {
+    // Dropping the full-height page and putting it back forces a fresh
+    // measurement. It happens between paints, but hiding loses scroll spots.
+    const spots = [...document.body.querySelectorAll('*')]
+      .filter(el => el.scrollTop).map(el => [el, el.scrollTop]);
+    document.body.style.display = 'none';
+    void document.body.offsetHeight;
+    document.body.style.display = '';
+    spots.forEach(([el, top]) => { el.scrollTop = top; });
+  } else {
+    // Still short: have iOS redo the safe areas as well.
+    viewportMeta.content = VIEWPORT.replace('viewport-fit=cover', 'viewport-fit=auto');
+    // A timer, not a frame callback: those pause if the app is hidden right now.
+    setTimeout(() => { viewportMeta.content = VIEWPORT; }, 50);
+  }
+  onViewport();
+}
+
+// Wait for the keyboard to finish sliding away, then try each cure once.
+let healTimers = [];
+function healSoon() {
+  healTimers.forEach(clearTimeout);
+  healTimers = [150, 600].map((ms, i) => setTimeout(healViewport, ms, i));
+}
+document.addEventListener('focusout', healSoon);
+window.addEventListener('pageshow', healSoon);
+window.addEventListener('orientationchange', () => setTimeout(healSoon, 400));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) healSoon(); });
+
 if (vv) {
   vv.addEventListener('resize', onViewport);
   vv.addEventListener('scroll', onViewport);
+  window.addEventListener('resize', onViewport);
 }
 window.addEventListener('orientationchange', () => setTimeout(fixViewport, 300));
 

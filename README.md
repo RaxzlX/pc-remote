@@ -410,6 +410,10 @@ raw-input capture, and anti-cheat systems may block synthetic input.
 **Keyboard types nothing** — Windows sends input to whichever window is
 focused. Click the target window first.
 
+**Black strip below the tab bar** — an iOS bug that can appear after the
+keyboard closes. Version 1.1.1 and later corrects it within about a second; if
+it ever stays, fully close the app on the iPhone and reopen it.
+
 **Port already in use** — change it in Settings; the app restarts itself.
 
 ---
