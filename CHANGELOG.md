@@ -6,6 +6,18 @@ The release workflow publishes the section matching each tag as its release note
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-19
+
+### Changed
+- The pairing code and IP addresses are now hidden in the PC window until you
+  click **Show**, so they don't leak if the window ends up in a screen share or
+  stream. This covers the code, the link, connected and trusted devices, the
+  activity log, and the QR code and certificate windows. Clicking the hidden
+  code or link shows them too. They hide again by themselves after 10 seconds
+  (the **Hide** button counts down), or straight away with **Hide**, and they
+  start hidden every time the app opens. **Copy link** and the QR code still work
+  while hidden.
+
 ## [1.1.2] - 2026-12-19
 
 ### Added

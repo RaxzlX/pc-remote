@@ -55,8 +55,10 @@ Click **More info** → **Run anyway**. Each release lists SHA-256 checksums in
 `SHA256SUMS.txt` if you want to confirm your download is the official one.
 Updates installed from inside the app are verified automatically.
 
-A window opens showing a large pairing code and a link. It starts listening
-straight away.
+A window opens with the pairing code and a link. It starts listening
+straight away. Both start hidden, so they don't show up if you're sharing your
+screen: click **Show** (or the hidden code or link) to see them. They hide
+again by themselves after 10 seconds, or straight away with **Hide**.
 
 **2. If a firewall warning appears in the app, click "Allow through firewall"**
 
@@ -78,7 +80,8 @@ encrypted either way. To get rid of the warning permanently, see
 
 **4. Enter the pairing code**
 
-Type the 6 digits from the PC window. You're in.
+Type the 6 digits from the PC window (click **Show** if they're hidden).
+You're in.
 
 **5. Add it to your Home Screen**
 
@@ -137,6 +140,12 @@ from the internet unless you deliberately forward a port — don't.
 Anyone who has the code while the app is running gets full control of the PC,
 so treat it like a password. If someone's looking over your shoulder, hit
 **New code**.
+
+**Screen sharing.** The PC window hides the pairing code and every IP address
+(the link, devices, the activity log, the QR code and certificate windows)
+until you click **Show**, hides them again 10 seconds later, and starts with
+them hidden every time the app opens. So a window that pops up during a
+Discord call or a stream shows dots instead.
 
 ---
 

@@ -5,7 +5,7 @@ The release workflow refuses to publish a tag that does not match this, and
 the build stamps it into the exe's file properties and the installer.
 """
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 
 def display(v=None):

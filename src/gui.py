@@ -8,6 +8,7 @@ threads, so every UI mutation is marshalled onto the Tk thread via _ui().
 
 import ctypes
 import os
+import re
 import sys
 import threading
 import time
@@ -40,6 +41,22 @@ DANGER = "#ff453a"
 
 FONT = "Segoe UI"
 MONO = "Consolas"
+
+# The pairing code and IP addresses are hidden until "Show" is clicked, so
+# they don't leak when the screen is shared (Discord, a stream, a meeting).
+DOT = "\u2022"
+HIDDEN_ADDRESS = "\u2022" * 3 + ".\u2022\u2022\u2022" * 3
+REVEAL_SECONDS = 10      # Show hides itself again after this long
+_IPV4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+_IPV6 = re.compile(r"(?<![\w:])(?:[0-9A-Fa-f]{0,4}:){2,7}"
+                   r"(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f]{0,4})(?![\w:])")
+
+
+def mask_addresses(text):
+    """Replace every IP address in text with a fixed-width mask."""
+    text = _IPV6.sub(HIDDEN_ADDRESS, text)
+    return _IPV4.sub(HIDDEN_ADDRESS, text)
+
 
 # Filled in once the root window exists. Tk scales point-sized fonts by itself
 # once the process is DPI aware, but every explicit pixel dimension below has
@@ -133,6 +150,13 @@ class App:
         self.root.geometry("%dx%d" % (S(560), S(860)))
         self.root.minsize(S(500), S(620))
         self._set_icon()
+
+        # Code and addresses start hidden on every launch.
+        self._revealed = False
+        self._reveal_left = 0
+        self._reveal_timer = None
+        self._reveal_listeners = []
+        self._log_entries = []
 
         self.server = server_module.RemoteServer(
             on_event=self._on_event,
@@ -268,14 +292,20 @@ class App:
         self.code_label = tk.Label(inner, text="— — —   — — —", bg=SURFACE,
                                    fg=TEXT, font=(MONO, 30, "bold"))
         self.code_label.pack(anchor="w")
+        self.code_label.bind("<Button-1>", lambda _e: self._set_revealed(True))
 
         tk.Label(inner, text="Enter this on your iPhone to connect. "
                              "It changes every time the app starts.",
                  bg=SURFACE, fg=DIM, font=(FONT, 8),
                  wraplength=S(420), justify="left").pack(anchor="w",
                                                          pady=(S(2), S(8)))
-        Button(inner, "New code", self._new_code,
-               pad=(12, 7), font_size=9).pack(anchor="w")
+        row = tk.Frame(inner, bg=SURFACE)
+        row.pack(anchor="w")
+        Button(row, "New code", self._new_code,
+               pad=(12, 7), font_size=9).pack(side="left")
+        self.code_reveal_btn = Button(row, "Show", self._toggle_revealed,
+                                      pad=(12, 7), font_size=9)
+        self.code_reveal_btn.pack(side="left", padx=(S(6), 0))
 
     def _build_connect(self, parent):
         card = self._card(parent, "Open on your iPhone")
@@ -290,6 +320,7 @@ class App:
                                   insertbackground=TEXT)
         self.url_entry.pack(fill="x", ipady=S(6))
         self.url_entry.configure(state="readonly")
+        self.url_entry.bind("<Button-1>", lambda _e: self._set_revealed(True))
 
         row = tk.Frame(inner, bg=SURFACE)
         row.pack(fill="x", pady=(S(8), 0))
@@ -300,6 +331,9 @@ class App:
         self.cert_btn = Button(row, "Set up certificate", self._show_cert_help,
                                pad=(12, 7), font_size=9)
         self.cert_btn.pack(side="left", padx=(S(6), 0))
+        self.url_reveal_btn = Button(row, "Show", self._toggle_revealed,
+                                     pad=(12, 7), font_size=9)
+        self.url_reveal_btn.pack(side="left", padx=(S(6), 0))
 
         self.tls_note = tk.Label(inner, text="", bg=SURFACE, fg=DIM,
                                  font=(FONT, 8), wraplength=S(420),
@@ -456,14 +490,79 @@ class App:
         self._ui(refresh)
 
     def _append_log(self, level, message):
-        self.log.configure(state="normal")
-        self.log.insert("end", time.strftime("%H:%M:%S "), "time")
-        self.log.insert("end", message + "\n", level)
+        entry = (time.strftime("%H:%M:%S "), level, message)
+        self._log_entries.append(entry)
         # Keep the buffer bounded during long sessions.
-        if int(self.log.index("end-1c").split(".")[0]) > 300:
-            self.log.delete("1.0", "100.0")
+        if len(self._log_entries) > 300:
+            del self._log_entries[:100]
+            self._render_log()
+            return
+        self.log.configure(state="normal")
+        self._insert_log_entry(entry)
         self.log.see("end")
         self.log.configure(state="disabled")
+
+    def _insert_log_entry(self, entry):
+        stamp, level, message = entry
+        self.log.insert("end", stamp, "time")
+        self.log.insert("end", self._shown(message) + "\n", level)
+
+    def _render_log(self):
+        self.log.configure(state="normal")
+        self.log.delete("1.0", "end")
+        for entry in self._log_entries:
+            self._insert_log_entry(entry)
+        self.log.see("end")
+        self.log.configure(state="disabled")
+
+    # -- hiding the code and addresses ------------------------------------
+
+    def _shown(self, text):
+        """text as it may appear on screen right now."""
+        return text if self._revealed else mask_addresses(text)
+
+    def _toggle_revealed(self):
+        self._set_revealed(not self._revealed)
+
+    def _set_revealed(self, revealed):
+        if self._reveal_timer:
+            self.root.after_cancel(self._reveal_timer)
+            self._reveal_timer = None
+        if revealed:
+            # Showing again (say, clicking the code) restarts the countdown.
+            self._reveal_left = REVEAL_SECONDS
+            self._reveal_tick()
+        else:
+            self._set_reveal_labels("Show")
+        if revealed == self._revealed:
+            return
+        self._revealed = revealed
+        self._refresh_state()
+        self._render_log()
+        for listener in list(self._reveal_listeners):
+            listener()
+
+    def _set_reveal_labels(self, text):
+        self.code_reveal_btn.set_text(text)
+        self.url_reveal_btn.set_text(text)
+
+    def _reveal_tick(self):
+        """Count down on the Hide buttons, then hide again."""
+        if self._reveal_left <= 0:
+            self._reveal_timer = None
+            self._set_revealed(False)
+            return
+        self._set_reveal_labels("Hide (%d)" % self._reveal_left)
+        self._reveal_left -= 1
+        self._reveal_timer = self.root.after(1000, self._reveal_tick)
+
+    def _on_reveal_change(self, win, listener):
+        """Call listener when Show/Hide is used, while win is open."""
+        self._reveal_listeners.append(listener)
+        win.bind("<Destroy>", lambda e: (
+            e.widget is win and listener in self._reveal_listeners
+            and self._reveal_listeners.remove(listener)), add="+")
+        listener()
 
     # -- actions --------------------------------------------------------
 
@@ -555,12 +654,13 @@ class App:
             fg=OK if running else DANGER)
         self.power_btn.set_text("Stop server" if running else "Start server")
         self.code_label.configure(
-            text=self._pretty_code() if running else "— — —   — — —")
+            text=self._pretty_code() if running else "— — —   — — —",
+            cursor="" if self._revealed or not running else "hand2")
 
         url = self.server.primary_url()
         self.url_entry.configure(state="normal")
         self.url_entry.delete(0, "end")
-        self.url_entry.insert(0, url or "not listening")
+        self.url_entry.insert(0, self._shown(url) if url else "not listening")
         self.url_entry.configure(state="readonly")
 
         if running and self.server.tls_enabled:
@@ -584,6 +684,8 @@ class App:
 
     def _pretty_code(self):
         code = self.server.pairing.code
+        if not self._revealed:
+            code = DOT * len(code)
         return "  ".join([" ".join(code[:3]), " ".join(code[3:])])
 
     def _refresh_devices(self):
@@ -645,7 +747,7 @@ class App:
                  bg=SURFACE_2, fg=TEXT,
                  font=(FONT, 9, "bold")).pack(anchor="w")
         tk.Label(left, text="%s · last used %s"
-                 % (device.get("address", "?"),
+                 % (self._shown(device.get("address", "?")),
                     _ago(device.get("last_seen", 0))),
                  bg=SURFACE_2, fg=DIM, font=(FONT, 8)).pack(anchor="w")
 
@@ -683,7 +785,7 @@ class App:
         tk.Label(left, text="%s  %s" % (dot, info["label"]), bg=SURFACE_2,
                  fg=OK if info["live"] else DIM,
                  font=(FONT, 9, "bold")).pack(anchor="w")
-        tk.Label(left, text="%s · %s" % (info["address"],
+        tk.Label(left, text="%s · %s" % (self._shown(info["address"]),
                                          "active" if info["live"] else "idle"),
                  bg=SURFACE_2, fg=DIM, font=(FONT, 8)).pack(anchor="w")
 
@@ -739,8 +841,10 @@ class App:
                  bg=BG, fg=DIM, font=(FONT, 8)).pack()
 
         self._qr_canvas(win, url, 290).pack(pady=(S(14), S(10)))
-        tk.Label(win, text=url, bg=BG, fg=ACCENT,
-                 font=(MONO, 10)).pack()
+        url_label = tk.Label(win, text="", bg=BG, fg=ACCENT, font=(MONO, 10))
+        url_label.pack()
+        self._on_reveal_change(
+            win, lambda: url_label.configure(text=self._shown(url)))
 
         Button(win, "Done", win.destroy, kind="primary").pack(
             side="bottom", pady=S(16))
@@ -765,8 +869,15 @@ class App:
                          relief="flat", readonlybackground=SURFACE_2,
                          highlightthickness=1, highlightbackground=LINE)
         entry.pack(fill="x", padx=S(20), ipady=S(7))
-        entry.insert(0, url)
-        entry.configure(state="readonly")
+        entry.bind("<Button-1>", lambda _e: self._set_revealed(True))
+
+        def show_url():
+            entry.configure(state="normal")
+            entry.delete(0, "end")
+            entry.insert(0, self._shown(url))
+            entry.configure(state="readonly")
+
+        self._on_reveal_change(win, show_url)
 
         tk.Label(win,
                  text="That page walks you through installing and trusting "

@@ -6,9 +6,9 @@ QR code and Settings windows, on the README's dark blue backdrop.
     python scripts/desktop_screenshots.py --keep    # also keeps the raw shots
 
 Runs the real Tk window with a fake server, so nothing listens on the network
-and no real data appears: one demo phone, a placeholder link, and every
-address, the link and the activity log blurred. The QR code only holds
-https://your-pc:8787/. Needs Pillow (requirements-dev.txt) and a Windows
+and no real data appears: one demo phone and a placeholder link, shown hidden
+the way the app starts (the demo host names are masked like real addresses),
+and the activity log blurred. The QR code only holds https://your-pc:8787/. Needs Pillow (requirements-dev.txt) and a Windows
 desktop; the windows flash up briefly while they are photographed.
 
 Only the PC window is covered. hero.png, phone-screens.png and
@@ -36,7 +36,7 @@ DEMO_ADDR = "phone-address"  # placeholder, and blurred anyway
 DEMO_CODE = "606962"
 # The window shows an update banner: "NEW is available, you have OLD".
 NEW_VERSION = gui.version.__version__
-OLD_VERSION = "1.1.1"
+OLD_VERSION = "1.1.2"
 
 
 # ── Demo data in place of the real server ──
@@ -139,6 +139,10 @@ def capture():
     """Returns (main window, QR window, Settings window) images."""
     gui.version.DISPLAY = gui.version.display(OLD_VERSION)
     gui.server_module.RemoteServer = _FakeServer
+    # The demo names aren't IP addresses; mask them as the app masks real ones.
+    real_mask = gui.mask_addresses
+    gui.mask_addresses = lambda text: real_mask(text).replace(
+        "your-pc", gui.HIDDEN_ADDRESS).replace(DEMO_ADDR, gui.HIDDEN_ADDRESS)
     gui.App._check_firewall = lambda self: None
     gui.App._scheduled_update_check = lambda self: None
     updater.cleanup_old_versions = lambda: None
