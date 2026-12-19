@@ -459,6 +459,7 @@ trust profile would then need the new one.
 | `src/www/` | The phone-side app |
 | `PC Remote.pyw` | Run the app from source (double-click) |
 | `scripts/build.py` | Builds the exe, and with `--release` the installer |
+| `scripts/desktop_screenshots.py` | Retakes the desktop app screenshot with demo data |
 | `scripts/make_icon.py` | Regenerates the icons |
 | `scripts/release_notes.py` | Pulls a version's notes out of `CHANGELOG.md` |
 | `installer/PCRemote.iss` | Inno Setup script for the installer |
