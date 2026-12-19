@@ -26,10 +26,10 @@ mouse to any game, or shows up in Windows as a real Xbox controller.
 
 ![The game controller on a phone held sideways, in keyboard and mouse mode and in Xbox controller mode](docs/screenshots/game-controller.png)
 
-**On your PC:** the pairing code, connected phones, one-click updates and
-settings.
+**On your PC:** the pairing code, a QR code to open the link, connected phones,
+one-click updates and settings.
 
-![The desktop app with an update available, next to its Settings window](docs/screenshots/desktop-app.png)
+![The desktop app with an update available, next to its QR code and Settings windows](docs/screenshots/desktop-app.png)
 
 ---
 
