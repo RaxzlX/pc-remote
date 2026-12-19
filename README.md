@@ -67,7 +67,8 @@ networks only. The app only shows this when the rule is actually missing.
 **3. Open the link in Safari on your iPhone**
 
 Something like `https://<your-PC-address>:8787/` (the app shows the exact link). Phone and PC must be on the same
-Wi-Fi.
+Wi-Fi. To skip typing it, click **QR code** next to the link and scan it with
+the phone's camera, then tap the link that appears.
 
 Safari will warn that the connection isn't private. That's expected — the
 certificate was generated on your PC, so no public authority vouches for it.
@@ -301,8 +302,9 @@ controller**. There are two modes:
 - **Xbox controller** plugs a virtual Xbox 360 controller into Windows, with
   two analog sticks, triggers and every button, for games with controller
   support. This needs the free
-  [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) installed
-  on the PC once.
+  [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) on the PC.
+  The installer downloads and installs it for you when it's missing (it asks
+  for admin rights once); with the portable exe, install it yourself.
 
 Anything held down is let go of when you leave the controller, lock the
 phone or lose the connection, and the virtual Xbox controller is unplugged.
@@ -452,6 +454,7 @@ trust profile would then need the new one.
 | `src/paths.py` | Where the app reads its payload and writes its state |
 | `src/winput.py` | Windows input, windows, volume, clipboard, stats (ctypes) |
 | `src/wscreen.py` | Screen capture and encoding |
+| `src/qrgen.py` | QR code for the phone link (no dependencies) |
 | `src/xpad.py` | Virtual Xbox 360 controller via the ViGEmBus driver |
 | `src/www/` | The phone-side app |
 | `PC Remote.pyw` | Run the app from source (double-click) |

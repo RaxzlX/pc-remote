@@ -16,6 +16,7 @@ import webbrowser
 from tkinter import messagebox
 
 import paths
+import qrgen
 import server as server_module
 import updater
 import version
@@ -294,6 +295,8 @@ class App:
         row.pack(fill="x", pady=(S(8), 0))
         Button(row, "Copy link", self._copy_url,
                pad=(12, 7), font_size=9).pack(side="left")
+        Button(row, "QR code", self._show_qr,
+               pad=(12, 7), font_size=9).pack(side="left", padx=(S(6), 0))
         self.cert_btn = Button(row, "Set up certificate", self._show_cert_help,
                                pad=(12, 7), font_size=9)
         self.cert_btn.pack(side="left", padx=(S(6), 0))
@@ -704,6 +707,43 @@ class App:
         win.geometry("%dx%d+%d+%d" % (w, h, max(x, 0), max(y, 0)))
         win.grab_set()
         return win
+
+    def _qr_canvas(self, parent, text, target_px):
+        """A scannable QR code for text, drawn as squares on a white field."""
+        matrix = qrgen.encode(text)
+        quiet = 4                       # light border scanners need
+        cells = len(matrix) + quiet * 2
+        cell = max(2, S(target_px) // cells)
+        side = cells * cell
+        canvas = tk.Canvas(parent, width=side, height=side, bg="#ffffff",
+                           highlightthickness=0, bd=0)
+        for y, row in enumerate(matrix):
+            for x, dark in enumerate(row):
+                if dark:
+                    x0, y0 = (x + quiet) * cell, (y + quiet) * cell
+                    canvas.create_rectangle(x0, y0, x0 + cell, y0 + cell,
+                                            fill="#000000", width=0)
+        return canvas
+
+    def _show_qr(self):
+        url = self.server.primary_url()
+        if not url:
+            messagebox.showinfo("PC Remote", "Start the server first.",
+                                parent=self.root)
+            return
+        win = self._modal("Scan to connect", 380, 470)
+
+        tk.Label(win, text="Scan with your phone's camera", bg=BG, fg=TEXT,
+                 font=(FONT, 12, "bold")).pack(pady=(S(18), S(3)))
+        tk.Label(win, text="Then tap the link that appears to open PC Remote.",
+                 bg=BG, fg=DIM, font=(FONT, 8)).pack()
+
+        self._qr_canvas(win, url, 290).pack(pady=(S(14), S(10)))
+        tk.Label(win, text=url, bg=BG, fg=ACCENT,
+                 font=(MONO, 10)).pack()
+
+        Button(win, "Done", win.destroy, kind="primary").pack(
+            side="bottom", pady=S(16))
 
     def _show_cert_help(self):
         url = self.server.cert_url()

@@ -825,8 +825,10 @@ for (let i = 1; i <= 12; i++) {
 const cap = $('#capture');
 const PAD = '​'.repeat(24);
 let prev = PAD;
+let composing = false;   // an IME composition is in progress (see below)
 
 function focusCapture() {
+  composing = false;
   cap.value = PAD;
   prev = PAD;
   cap.focus();
@@ -852,8 +854,15 @@ cap.addEventListener('blur', () => {
   setTimeout(fixViewport, 60);
 });
 
-cap.addEventListener('input', (e) => {
-  if (e.isComposing) return;
+// Android keyboards (Gboard, Samsung) type every word as an IME
+// "composition": each letter's input event says isComposing, and the
+// composition only ends at a space or punctuation. So on Android we diff
+// while composing too, to type live, but leave the textarea alone until the
+// composition ends: changing its value mid-word makes the keyboard lose track.
+// Elsewhere composing means a CJK keyboard, so wait for the finished text.
+const LIVE_COMPOSE = /Android/i.test(navigator.userAgent);
+
+function syncCapture() {
   const cur = cap.value;
 
   let i = 0;
@@ -864,10 +873,25 @@ cap.addEventListener('input', (e) => {
   if (deleted > 0) send('bs|' + deleted);
   if (added) typeString(added);
 
+  if (composing) { prev = cur; return; }
+
   // Re-arm the pad so backspace always has something to consume.
   cap.value = PAD;
   prev = PAD;
   cap.setSelectionRange(PAD.length, PAD.length);
+}
+
+cap.addEventListener('compositionstart', () => { composing = true; });
+cap.addEventListener('compositionend', () => {
+  composing = false;
+  // Some browsers fire the last input after compositionend, some before;
+  // syncing is a no-op when nothing changed, so do it once things settle.
+  setTimeout(syncCapture, 0);
+});
+
+cap.addEventListener('input', (e) => {
+  if ((e.isComposing || composing) && !LIVE_COMPOSE) return;
+  syncCapture();
 });
 
 function typeString(s) {
@@ -2045,8 +2069,8 @@ function onXboxReply(rest) {
   setGameOpen(false);
   $('#gamemodenote').innerHTML = rest === 'err|driver'
     ? '<b>The PC needs the free ViGEmBus driver</b> for Xbox mode. On the ' +
-      'PC, download and install it from ' +
-      '<b>github.com/nefarius/ViGEmBus/releases</b>, then try again.'
+      'PC, run the PC Remote setup again and leave the driver ticked, or ' +
+      'install it from <b>github.com/nefarius/ViGEmBus/releases</b>, then try again.'
     : '<b>The PC could not add an Xbox controller.</b> Try again, or ' +
       'restart PC Remote on the PC.';
   toast('Xbox controller not available');

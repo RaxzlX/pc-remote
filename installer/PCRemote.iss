@@ -24,6 +24,15 @@
 #define AppPublisher "RaxzlX"
 #define AppMutex "PCRemote.AppMutex"
 
+; Xbox mode needs the ViGEmBus driver (BSD-3-Clause, nefarius/ViGEmBus).
+; Setup downloads its official installer when the driver is missing; the
+; hash pins the exact file, so a changed download is refused. /qn installs
+; without its wizard; the only thing the user sees is the admin prompt.
+#define VigemUrl "https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe"
+#define VigemSha256 "89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a"
+#define VigemFile "ViGEmBus_Setup.exe"
+#define VigemParams "/qn /norestart"
+
 [Setup]
 ; Never change AppId: it is how upgrades find the existing install.
 AppId={{6F0C9C1E-4B7A-4E0B-9D7E-2C1A5B8E3F41}
@@ -60,6 +69,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; Only offered when the driver is missing. Needs internet and an admin prompt.
+Name: "vigembus"; Description: "Download and install the Xbox controller driver (ViGEmBus, needs an admin prompt)"; GroupDescription: "Game controller:"; Check: ShouldOfferVigem
 
 [InstallDelete]
 ; Drop the previous version's libraries so nothing stale is left behind.
@@ -83,6 +94,87 @@ Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch
 Type: files; Name: "{userstartup}\{#AppName}.lnk"
 
 [Code]
+const
+  VigemDeclinedKey = 'Software\{#AppName}';
+  VigemDeclinedValue = 'VigemDeclined';
+  ERROR_CANCELLED = 1223;
+
+function VigemInstalled: Boolean;
+begin
+  Result := RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\ViGEmBus');
+end;
+
+{ Interactive installs always offer the driver when it is missing. Silent
+  upgrades from the in-app updater offer it too, unless the user already
+  said no to the admin prompt once: don't ask again on every update. }
+function ShouldOfferVigem: Boolean;
+begin
+  Result := not VigemInstalled;
+  if Result and WizardSilent then
+    Result := not RegValueExists(HKCU, VigemDeclinedKey, VigemDeclinedValue);
+end;
+
+procedure RememberVigemDeclined;
+begin
+  RegWriteDWordValue(HKCU, VigemDeclinedKey, VigemDeclinedValue, 1);
+end;
+
+procedure VigemFailed(const Why: String);
+begin
+  Log('ViGEmBus: ' + Why);
+  if not WizardSilent then
+    MsgBox('The Xbox controller driver was not installed: ' + Why + #13#10#13#10 +
+           'Everything else in PC Remote works without it. To use Xbox mode, ' +
+           'install ViGEmBus from github.com/nefarius/ViGEmBus/releases.',
+           mbInformation, MB_OK);
+end;
+
+procedure InstallVigem;
+var
+  Setup: String;
+  ResultCode: Integer;
+begin
+  WizardForm.StatusLabel.Caption := 'Downloading the Xbox controller driver...';
+  try
+    DownloadTemporaryFile('{#VigemUrl}', '{#VigemFile}', '{#VigemSha256}', nil);
+  except
+    VigemFailed('the download failed (' + GetExceptionMessage + ').');
+    Exit;
+  end;
+
+  WizardForm.StatusLabel.Caption := 'Installing the Xbox controller driver...';
+  Setup := ExpandConstant('{tmp}\{#VigemFile}');
+  { Its Advanced Installer bootstrapper runs as the invoking user, and a
+    silent (/qn) per-machine install cannot raise UAC by itself, so start
+    it elevated: this is the one admin prompt. }
+  if not ShellExec('runas', Setup, '{#VigemParams}', '', SW_SHOW,
+                   ewWaitUntilTerminated, ResultCode) then
+  begin
+    if ResultCode = ERROR_CANCELLED then
+    begin
+      RememberVigemDeclined;
+      VigemFailed('the admin prompt was cancelled.');
+    end
+    else
+      VigemFailed('its installer could not start (' + SysErrorMessage(ResultCode) + ').');
+  end
+  else if VigemInstalled then
+    Log('ViGEmBus: installed')
+  else if (ResultCode = 0) or (ResultCode = 3010) then
+    Log('ViGEmBus: installer finished (code ' + IntToStr(ResultCode) + ')')
+  else
+  begin
+    RememberVigemDeclined;
+    VigemFailed('its installer exited with code ' + IntToStr(ResultCode) + '.');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('vigembus') then
+    InstallVigem;
+end;
+
 function ShouldRelaunch: Boolean;
 var
   I: Integer;

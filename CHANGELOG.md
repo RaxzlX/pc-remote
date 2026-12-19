@@ -6,6 +6,21 @@ The release workflow publishes the section matching each tag as its release note
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-19
+
+### Added
+- **QR code** button next to the link in the PC window. Scan it with the phone's
+  camera to open PC Remote without typing the address.
+
+### Fixed
+- Typing with an Android phone's keyboard now works. Android keyboards send each
+  word as it is being composed, which the app used to ignore, so nothing was typed.
+
+### Changed
+- The installer now downloads and installs the ViGEmBus driver that Xbox controller
+  mode needs, when it's missing, instead of leaving you to find it. It asks for admin
+  rights once; if you say no, in-app updates won't ask again.
+
 ## [1.1.1] - 2026-12-15
 
 ### Fixed
