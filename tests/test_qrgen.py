@@ -22,7 +22,7 @@ class QrTest(unittest.TestCase):
     def test_size_grows_with_length(self):
         # Version v is 4v+17 modules square; level M byte capacities.
         for text, size in (("a", 21), ("x" * 14, 21), ("x" * 15, 25),
-                           ("https://192.0.2.1:8787", 25), ("x" * 213, 57)):
+                           ("https://your-pc:8787/", 25), ("x" * 213, 57)):
             m = qrgen.encode(text)
             self.assertEqual(len(m), size, text)
             self.assertTrue(all(len(row) == size for row in m))
@@ -32,7 +32,7 @@ class QrTest(unittest.TestCase):
             qrgen.encode("x" * 214)
 
     def test_function_patterns(self):
-        m = qrgen.encode("https://192.0.2.1:8787")
+        m = qrgen.encode("https://your-pc:8787/")
         n = len(m)
         self.assertTrue(finder_at(m, 0, 0))
         self.assertTrue(finder_at(m, n - 7, 0))

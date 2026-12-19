@@ -6,7 +6,7 @@ Byte mode, error correction level M, versions 1-10 (up to 213 bytes: far more
 than a LAN URL needs). Follows ISO/IEC 18004; the structure mirrors Project
 Nayuki's reference encoder.
 
-    matrix = qrgen.encode("https://192.0.2.1:8787")
+    matrix = qrgen.encode("https://your-pc:8787/")
     matrix[y][x]  # True = dark module; no quiet zone included
 """
 
