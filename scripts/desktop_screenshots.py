@@ -1,18 +1,25 @@
 """
-Regenerates docs/screenshots/desktop-app.png: the PC window next to its
-QR code and Settings windows, on the README's dark blue backdrop.
+Retakes the PC window in the README pictures:
 
-    python scripts/desktop_screenshots.py           # writes the PNG
+- docs/screenshots/desktop-app.png: the PC window next to its QR code and
+  Settings windows, on the README's dark blue backdrop.
+- docs/screenshots/hero.png: the banner's PC window is swapped for a fresh
+  one, everywhere the phone in front of it doesn't cover it. The phones and
+  the text are left as they are.
+
+    python scripts/desktop_screenshots.py           # writes both PNGs
     python scripts/desktop_screenshots.py --keep    # also keeps the raw shots
 
 Runs the real Tk window with a fake server, so nothing listens on the network
 and no real data appears: one demo phone and a placeholder link, shown hidden
 the way the app starts (the demo host names are masked like real addresses),
-and the activity log blurred. The QR code only holds https://your-pc:8787/. Needs Pillow (requirements-dev.txt) and a Windows
-desktop; the windows flash up briefly while they are photographed.
+and the activity log blurred. The QR code only holds https://your-pc:8787/.
+Needs Pillow (requirements-dev.txt) and a Windows desktop at 150% scaling,
+which the pictures were made at; the windows flash up briefly while they are
+photographed.
 
-Only the PC window is covered. hero.png, phone-screens.png and
-game-controller.png are made from the phone app, by hand.
+phone-screens.png, game-controller.png and the phones in hero.png are made
+from the phone app, by hand.
 """
 
 import os
@@ -23,7 +30,12 @@ import tkinter as tk
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
-OUT_FILE = os.path.join(ROOT, "docs", "screenshots", "desktop-app.png")
+SHOTS = os.path.join(ROOT, "docs", "screenshots")
+OUT_FILE = os.path.join(SHOTS, "desktop-app.png")
+HERO_FILE = os.path.join(SHOTS, "hero.png")
+# Where the PC window sits in hero.png, and the phone that overlaps it.
+HERO_WINDOW = (1150, 150, 560, 900)       # x, y, width, height
+HERO_PHONE_SEARCH = 1600                  # the phone's left edge is right of this
 sys.path.insert(0, SRC)
 
 from PIL import Image, ImageDraw, ImageFilter, ImageGrab  # noqa: E402
@@ -136,7 +148,8 @@ def _grab(win, bottom_widget=None):
 
 
 def capture():
-    """Returns (main window, QR window, Settings window) images."""
+    """Returns images of the main window, the main window for the hero
+    (no update banner), and the QR and Settings windows."""
     gui.version.DISPLAY = gui.version.display(OLD_VERSION)
     gui.server_module.RemoteServer = _FakeServer
     # The demo names aren't IP addresses; mask them as the app masks real ones.
@@ -179,6 +192,13 @@ def capture():
 
     def shoot_main():
         shots["main"] = _grab(root, footer)
+        # The hero's window has no update banner and is a little taller.
+        app.update_card.pack_forget()
+        root.geometry("%dx%d" % (gui.S(560), gui.S(900)))
+        root.after(800, shoot_hero)
+
+    def shoot_hero():
+        shots["hero"] = _grab(root, footer)
         app._show_qr()
         root.after(800, shoot_qr)
 
@@ -199,7 +219,7 @@ def capture():
 
     root.after(1200, fill)
     root.mainloop()
-    return shots["main"], shots["qr"], shots["settings"]
+    return shots["main"], shots["hero"], shots["qr"], shots["settings"]
 
 
 # ── Composing the picture ──
@@ -239,17 +259,40 @@ def compose(main, qr, settings):
     return canvas
 
 
+def patch_hero(window):
+    """Paste a new PC window into hero.png, behind the phone that overlaps it."""
+    hero = Image.open(HERO_FILE).convert("RGB")
+    x0, y0, w, h = HERO_WINDOW
+    window = window.resize((w, h), Image.LANCZOS)
+
+    # The phone's dark frame marks where the window stops on each row.
+    mask = Image.new("L", (w, h), 0)
+    draw = ImageDraw.Draw(mask)
+    draw.rounded_rectangle((0, 0, w - 1, h - 1), 11, fill=255)
+    for row in range(h):
+        y = y0 + row
+        for x in range(HERO_PHONE_SEARCH, x0 + w):
+            if sum(hero.getpixel((x, y))) < 40:
+                draw.line((x - x0 - 1, row, w, row), fill=0)
+                break
+    hero.paste(window, (x0, y0), mask)
+    return hero
+
+
 def main():
-    main_img, qr_img, settings_img = capture()
+    main_img, hero_img, qr_img, settings_img = capture()
     if "--keep" in sys.argv:
         keep = tempfile.mkdtemp(prefix="pcremote-shots-")
-        for name, img in (("main", main_img), ("qr", qr_img),
-                          ("settings", settings_img)):
+        for name, img in (("main", main_img), ("hero-window", hero_img),
+                          ("qr", qr_img), ("settings", settings_img)):
             img.save(os.path.join(keep, name + ".png"))
         print("Raw shots in", keep)
     picture = compose(main_img, qr_img, settings_img)
     picture.save(OUT_FILE, optimize=True)
     print("Wrote %s (%dx%d)" % (OUT_FILE, *picture.size))
+    hero = patch_hero(hero_img)
+    hero.save(HERO_FILE, optimize=True)
+    print("Wrote %s (%dx%d)" % (HERO_FILE, *hero.size))
 
 
 if __name__ == "__main__":
